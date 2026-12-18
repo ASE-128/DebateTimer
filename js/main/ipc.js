@@ -15,6 +15,7 @@ const {
   getStandaloneDisplayName,
   sanitizeFileName,
   getLatestChangelog,
+  getSystemFonts,
   consumeMigrationInfo,
   getAllTemplates,
   saveTemplate,
@@ -43,10 +44,7 @@ function registerIpcHandlers() {
   ipcMain.handle(channels.LOAD_CONFIG, () => readConfig());
   ipcMain.handle(channels.RESOLVE_PRESET, (_event, preset, colorMode) => resolvePreset(preset, colorMode));
   ipcMain.handle(channels.GET_APP_VERSION, () => pkg.version || '0.0.0');
-  ipcMain.handle(channels.GET_TIMER_BASE_SIZE, (event) => {
-    const win = BrowserWindow.fromWebContents(event.sender);
-    return win?.__timerBaseSize || { width: 1600, height: 900 };
-  });
+  ipcMain.handle(channels.GET_SYSTEM_FONTS, () => getSystemFonts());
   ipcMain.handle(channels.GET_LATEST_CHANGELOG, () => getLatestChangelog());
   ipcMain.handle(channels.CONSUME_MIGRATION_INFO, () => consumeMigrationInfo());
   ipcMain.handle(channels.LOG, (_event, level, message) => {

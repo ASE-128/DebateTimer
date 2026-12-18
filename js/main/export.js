@@ -7,6 +7,207 @@ const embeddedBinaries = require('../../vendor/embedded-binaries');
 const pkg = require('../../package.json');
 const builtInTemplates = require('./built-in-templates');
 const { THEME_PRESETS } = require('./theme-presets');
+const displaySettings = require('../display-settings');
+const { getFonts2 } = require('font-list');
+
+const GENERIC_FONT_FAMILIES = new Set([
+  'system-ui',
+  'sans-serif',
+  'serif',
+  'monospace',
+  'cursive',
+  'fantasy',
+  'emoji',
+  'math',
+  'fangsong',
+  'ui-sans-serif',
+  'ui-serif',
+  'ui-monospace',
+  'ui-rounded'
+]);
+
+function splitFontFamilyList(value) {
+  return String(value || '')
+    .split(',')
+    .map((part) => part.trim().replace(/^['"]+|['"]+$/g, ''))
+    .filter(Boolean);
+}
+
+function collectUsedFontFamilies(config) {
+  const families = new Set();
+  const theme = config?.theme || {};
+  const layout = config?.layout || {};
+
+  splitFontFamilyList(theme.fontFamily).forEach((family) => families.add(family));
+  splitFontFamilyList(theme.tokens?.timerFontFamily).forEach((family) => families.add(family));
+  Object.values(layout).forEach((item) => {
+    if (item && typeof item === 'object') {
+      splitFontFamilyList(item.fontFamily).forEach((family) => families.add(family));
+    }
+  });
+
+  return [...families].filter((family) => !GENERIC_FONT_FAMILIES.has(family.toLowerCase()));
+}
+
+function getWindowsFontRegistryEntries() {
+  if (process.platform !== 'win32') return [];
+  const script = [
+    "$ErrorActionPreference='SilentlyContinue';",
+    '$keys=@(',
+    "  'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts',",
+    "  'HKCU:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts'",
+    ');',
+    '$items=@();',
+    'foreach($k in $keys){',
+    '  $p=Get-ItemProperty -Path $k;',
+    '  if(-not $p){ continue }',
+    '  $p.PSObject.Properties | Where-Object { $_.Name -notlike "PS*" } | ForEach-Object {',
+    '    $items += [pscustomobject]@{ name = [string]$_.Name; file = [string]$_.Value }',
+    '  }',
+    '}',
+    '$items | ConvertTo-Json -Compress -Depth 4'
+  ].join(' ');
+
+  try {
+    const result = childProcess.spawnSync('powershell', ['-NoProfile', '-Command', script], {
+      encoding: 'utf8',
+      windowsHide: true,
+      maxBuffer: 10 * 1024 * 1024
+    });
+    if (result.status !== 0 || !result.stdout) return [];
+    const parsed = JSON.parse(result.stdout.trim() || '[]');
+    return Array.isArray(parsed) ? parsed : [parsed];
+  } catch (error) {
+    log('warn', `读取系统字体注册表失败: ${error.message}`);
+    return [];
+  }
+}
+
+function resolveFontFilePath(fileValue) {
+  const raw = String(fileValue || '').trim();
+  if (!raw) return '';
+  if (path.isAbsolute(raw)) return raw;
+  const winDir = process.env.WINDIR || 'C:\\Windows';
+  const systemFonts = path.join(winDir, 'Fonts', raw);
+  if (fs.existsSync(systemFonts)) return systemFonts;
+  const localFonts = path.join(process.env.LOCALAPPDATA || '', 'Microsoft', 'Windows', 'Fonts', raw);
+  if (localFonts && fs.existsSync(localFonts)) return localFonts;
+  return systemFonts;
+}
+
+function fontMimeType(filePath) {
+  const ext = path.extname(filePath).toLowerCase();
+  return (
+    {
+      '.ttf': 'font/ttf',
+      '.otf': 'font/otf',
+      '.woff': 'font/woff',
+      '.woff2': 'font/woff2',
+      '.ttc': 'font/ttf'
+    }[ext] || ''
+  );
+}
+
+function collectSystemFontFilesForFamilies(families) {
+  const wanted = new Map();
+  families.forEach((family) => {
+    const key = String(family || '')
+      .trim()
+      .toLowerCase();
+    if (key) wanted.set(key, String(family).trim());
+  });
+  if (wanted.size === 0) return new Map();
+
+  const entries = getWindowsFontRegistryEntries();
+  const matches = new Map();
+  wanted.forEach((_family, key) => matches.set(key, []));
+
+  for (const entry of entries) {
+    const name = String(entry?.name || '');
+    const nameLower = name.toLowerCase();
+    for (const [key, family] of wanted.entries()) {
+      if (!nameLower.includes(key)) continue;
+      const filePath = resolveFontFilePath(entry?.file);
+      const mime = fontMimeType(filePath);
+      if (!filePath || !mime || !fs.existsSync(filePath)) continue;
+      matches.get(key).push({ family, filePath, mime, registryName: name });
+    }
+  }
+
+  return matches;
+}
+
+function embedUsedSystemFonts(config) {
+  const normalized = validateConfig(config);
+  const usedFamilies = collectUsedFontFamilies(normalized);
+  if (usedFamilies.length === 0) return { config: normalized, embeddedFamilies: [], missingFamilies: [] };
+
+  const existing = new Map(
+    (Array.isArray(normalized.theme?.embeddedFonts) ? normalized.theme.embeddedFonts : []).map((font) => [
+      String(font.family || '')
+        .trim()
+        .toLowerCase(),
+      font
+    ])
+  );
+  const missingFamilies = [];
+  const embeddedFamilies = [];
+  const matchesByFamily = collectSystemFontFilesForFamilies(usedFamilies);
+
+  for (const family of usedFamilies) {
+    const key = family.toLowerCase();
+    if (existing.has(key)) continue;
+    const matches = matchesByFamily.get(key) || [];
+    if (matches.length === 0) {
+      missingFamilies.push(family);
+      continue;
+    }
+
+    // Pick the best match for the family: prefer exact-ish regular face, then first.
+    const scored = matches
+      .map((match) => {
+        const name = match.registryName.toLowerCase();
+        let score = 0;
+        if (name === key || name === `${key} (truetype)`) score += 100;
+        if (name.startsWith(key + ' (') || name.startsWith(key + ' &')) score += 40;
+        if (name.includes('regular')) score += 20;
+        if (
+          name.includes('bold') ||
+          name.includes('italic') ||
+          name.includes('light') ||
+          name.includes('black') ||
+          name.includes('semibold')
+        ) {
+          score -= 10;
+        }
+        return { ...match, score };
+      })
+      .sort((a, b) => b.score - a.score || a.registryName.localeCompare(b.registryName));
+    const chosen = scored[0];
+
+    try {
+      const data = fs.readFileSync(chosen.filePath);
+      // Guard against absurdly large font bundles bloating the installer too much.
+      if (data.length > 30 * 1024 * 1024) {
+        log('warn', `跳过字体 ${family}：文件过大 (${chosen.filePath})`);
+        missingFamilies.push(family);
+        continue;
+      }
+      existing.set(key, {
+        family,
+        data: `data:${chosen.mime};base64,${data.toString('base64')}`
+      });
+      embeddedFamilies.push(family);
+      log('info', `已打包系统字体: ${family} <- ${chosen.filePath}`);
+    } catch (error) {
+      log('warn', `打包系统字体失败 ${family}: ${error.message}`);
+      missingFamilies.push(family);
+    }
+  }
+
+  normalized.theme.embeddedFonts = [...existing.values()];
+  return { config: normalized, embeddedFamilies, missingFamilies };
+}
 
 const projectRoot = path.join(__dirname, '..', '..');
 const SIDE_LABEL_DEFAULTS = {
@@ -19,6 +220,7 @@ const SIDE_LABEL_LAYOUT_KEYS = {
   negative: 'negativeSideLabel',
   neutral: 'neutralSideLabel'
 };
+const PREVIEW_ZOOMS = [0, 50, 75, 100, 125, 150];
 
 const isElectron = !!(process.versions && process.versions.electron);
 const isMainApp = isElectron && process.env.DEBATE_TIMER_TEST_MODE !== 'export';
@@ -83,7 +285,8 @@ function ensureUserDataDir() {
 
 function defaultConfig() {
   return {
-    version: 3,
+    version: 5,
+    display: { aspectRatio: displaySettings.DEFAULT_ASPECT_RATIO, previewZoom: 0 },
     eventName: '新建辩论赛事',
     teams: { affirmative: '正方', negative: '反方' },
     topics: { affirmative: '正方辩题', negative: '反方辩题' },
@@ -98,6 +301,7 @@ function defaultConfig() {
       fontSizeScale: 1,
       customFont: '',
       customFontName: '',
+      embeddedFonts: [],
       colors: {
         affirmative: '#c0392b',
         negative: '#2980b9',
@@ -221,9 +425,20 @@ function validateConfig(input) {
   const def = defaultConfig();
   if (!input || typeof input !== 'object') return def;
   const theme = input.theme || {};
+  const display = input.display || {};
   const defTheme = def.theme;
+  const aspectRatio =
+    display.aspectRatio ||
+    (display.width && display.height
+      ? displaySettings.getNearestAspectRatio(display.width, display.height)
+      : def.display.aspectRatio);
+  const previewZoom = Number(display.previewZoom ?? 0);
   const normalized = {
-    version: 3,
+    version: 5,
+    display: {
+      aspectRatio: displaySettings.normalizeAspectRatio(aspectRatio),
+      previewZoom: PREVIEW_ZOOMS.includes(previewZoom) ? previewZoom : def.display.previewZoom
+    },
     eventName: String(input.eventName || def.eventName),
     teams: {
       affirmative: String(input.teams?.affirmative || def.teams.affirmative),
@@ -260,6 +475,18 @@ function validateConfig(input) {
       fontSizeScale: Number(theme.fontSizeScale || defTheme.fontSizeScale),
       customFont: String(theme.customFont || defTheme.customFont),
       customFontName: String(theme.customFontName || defTheme.customFontName),
+      embeddedFonts: Array.isArray(theme.embeddedFonts)
+        ? theme.embeddedFonts
+            .filter((font) => font && typeof font === 'object')
+            .map((font) => ({
+              family: String(font.family || ''),
+              data: String(font.data || '')
+            }))
+            .filter(
+              (font) =>
+                /^[\p{L}\p{N}_ -]{1,80}$/u.test(font.family) && /^data:font\/(?:ttf|otf|woff2);base64,/i.test(font.data)
+            )
+        : [],
       colors: {
         affirmative: String(theme.colors?.affirmative || defTheme.colors.affirmative),
         negative: String(theme.colors?.negative || defTheme.colors.negative),
@@ -581,12 +808,19 @@ function getAllTemplates(baseDir = userDataPath) {
 
 let lastMigrationInfo = null;
 
-function migrateV2ToV3(oldConfig) {
+function migrateConfigToV5(oldConfig) {
   if (!oldConfig || typeof oldConfig !== 'object') {
     return defaultConfig();
   }
 
   const cloned = JSON.parse(JSON.stringify(oldConfig));
+  if (cloned.display && !cloned.display.aspectRatio && cloned.display.width && cloned.display.height) {
+    cloned.display.aspectRatio = displaySettings.getNearestAspectRatio(cloned.display.width, cloned.display.height);
+  }
+  if (cloned.display) {
+    delete cloned.display.width;
+    delete cloned.display.height;
+  }
 
   const bgSettings = cloned.theme?.backgroundImageSettings;
   if (bgSettings && typeof bgSettings === 'object' && bgSettings.scale !== undefined) {
@@ -603,7 +837,7 @@ function migrateV2ToV3(oldConfig) {
     }
   }
 
-  cloned.version = 3;
+  cloned.version = 5;
   return validateConfig(cloned);
 }
 
@@ -615,13 +849,14 @@ function readConfig() {
     log('info', '创建默认配置文件');
   } else {
     const raw = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-    if (!raw.version || raw.version < 3) {
-      const backupPath = `${configPath}.v2.bak`;
+    if (!raw.version || raw.version < 5) {
+      const backupVersion = raw.version || 2;
+      const backupPath = `${configPath}.v${backupVersion}.bak`;
       fs.writeFileSync(backupPath, JSON.stringify(raw, null, 2));
       log('info', `检测到旧版配置 (version=${raw.version ?? 'none'})，已备份到 ${backupPath}`);
-      const migratedConfig = migrateV2ToV3(raw);
+      const migratedConfig = migrateConfigToV5(raw);
       fs.writeFileSync(configPath, JSON.stringify(migratedConfig, null, 2));
-      log('info', '配置已迁移到 3.0 格式');
+      log('info', '配置已迁移到 5.0 格式');
       lastMigrationInfo = { fromVersion: raw.version ?? null, backupPath };
       migrated = true;
     }
@@ -649,6 +884,13 @@ function consumeMigrationInfo() {
 
 function readAsset(...segments) {
   return fs.readFileSync(path.join(projectRoot, ...segments), 'utf8');
+}
+
+async function getSystemFonts() {
+  const fonts = await getFonts2({ disableQuoting: true });
+  return [...new Set(fonts.map((font) => String(font.familyName || '').trim()).filter(Boolean))].sort((a, b) =>
+    a.localeCompare(b)
+  );
 }
 
 function getLatestChangelog() {
@@ -733,6 +975,7 @@ function sanitizeFileName(name) {
 }
 
 function generateStandaloneAppFiles(config, appDir) {
+  config = validateConfig(config);
   fs.mkdirSync(path.join(appDir, 'styles'), { recursive: true });
   fs.mkdirSync(path.join(appDir, 'js'), { recursive: true });
 
@@ -750,7 +993,15 @@ function generateStandaloneAppFiles(config, appDir) {
   );
 
   const mainJs = `const { app, BrowserWindow, ipcMain } = require('electron');\nconst path = require('path');\nconst fs = require('fs');\nconst url = require('url');\n\napp.disableHardwareAcceleration();\napp.commandLine.appendSwitch('disable-gpu');\napp.commandLine.appendSwitch('disable-software-rasterizer');\napp.commandLine.appendSwitch('disable-gpu-compositing');\napp.commandLine.appendSwitch('disable-gpu-rasterization');\napp.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');\n\nconst userDataRoot = path.join(app.getPath('appData'), 'DebateTimerStandalone');\nconst cacheRoot = path.join(userDataRoot, 'Cache');\n\nfunction ensureDir(dir) {\n  try {\n    fs.mkdirSync(dir, { recursive: true });\n  } catch (e) {\n    console.error('Failed to create directory:', dir, e.message);\n  }\n}\n\nensureDir(userDataRoot);\nensureDir(cacheRoot);\napp.setPath('userData', userDataRoot);\napp.setPath('cache', cacheRoot);\napp.setAppUserModelId('DebateTimerStandalone');\n\nconsole.log('Standalone userData:', userDataRoot);\nconsole.log('Standalone cache:', cacheRoot);\n\nfunction createWindow() {\n  const timerHtmlPath = path.join(__dirname, 'timer.html');\n  if (!fs.existsSync(timerHtmlPath)) {\n    console.error('timer.html not found:', timerHtmlPath);\n  }\n\n  const win = new BrowserWindow({\n    width: 1500,\n    height: 950,\n    fullscreen: false,\n    autoHideMenuBar: true,\n    show: false,\n    icon: path.join(__dirname, 'electron-icon.ico'),\n    webPreferences: {\n      preload: path.join(__dirname, 'preload.js'),\n      contextIsolation: true,\n      nodeIntegration: false,\n      sandbox: false,\n      webSecurity: false,\n      allowRunningInsecureContent: true\n    }\n  });\n\n  win.once('ready-to-show', () => win.show());\n\n  win.webContents.on('did-fail-load', (event, errorCode, errorDescription) => {\n    console.error('Page load failed:', errorCode, errorDescription);\n  });\n\n  win.webContents.on('render-process-gone', (event, details) => {\n    console.error('Renderer process gone:', details);\n  });\n\n  win.webContents.on('crashed', (event, killed) => {\n    console.error('Renderer crashed, killed:', killed);\n  });\n\n  const fileUrl = url.pathToFileURL(timerHtmlPath).href;\n  console.log('Loading URL:', fileUrl);\n  win.loadURL(fileUrl).catch((err) => {\n    console.error('loadURL failed:', err.message);\n  });\n\n  if (process.env.DEBATE_TIMER_DEVTOOLS === '1') {\n    win.webContents.openDevTools();\n  }\n}\n\napp.whenReady().then(() => {\n  ipcMain.handle('toggle-fullscreen', () => {\n    const win = BrowserWindow.getFocusedWindow();\n    if (win) win.setFullScreen(!win.isFullScreen());\n  });\n  createWindow();\n});\n\nprocess.on('uncaughtException', (err) => {\n  console.error('Uncaught exception:', err);\n});\n\napp.on('window-all-closed', () => {\n  if (process.platform !== 'darwin') app.quit();\n});\n`;
-  fs.writeFileSync(path.join(appDir, 'main.js'), mainJs);
+  const scaleOverride = "app.commandLine.appendSwitch('force-device-scale-factor', '1');";
+  const standaloneMainJs = mainJs.replace(
+    'app.disableHardwareAcceleration();',
+    `${scaleOverride}\napp.disableHardwareAcceleration();`
+  );
+  if (standaloneMainJs === mainJs) {
+    throw new Error('Standalone main process scale override insertion point was not found');
+  }
+  fs.writeFileSync(path.join(appDir, 'main.js'), standaloneMainJs);
 
   const preloadJs =
     "const { contextBridge, ipcRenderer } = require('electron');\n" +
@@ -846,15 +1097,14 @@ function generateStandaloneAppFiles(config, appDir) {
     '</button>\n' +
     '    </div>\n' +
     '  </div>\n' +
-    '  <script>window.__STANDALONE_CONFIG__ = ' +
-    JSON.stringify(config) +
-    ';</script>\n' +
+    '  <script>window.__STANDALONE_APP__ = true;</script>\n' +
     '  <script>window.__THEME_PRESETS__ = ' +
     JSON.stringify(THEME_PRESETS) +
     ';</script>\n' +
     '  <script src="js/toast.js"></script>\n' +
     '  <script src="js/audio.js"></script>\n' +
     '  <script src="js/timer-core.js"></script>\n' +
+    '  <script src="js/display-settings.js"></script>\n' +
     '  <script src="js/timer-app.js"></script>\n' +
     '</body>\n' +
     '</html>';
@@ -862,6 +1112,7 @@ function generateStandaloneAppFiles(config, appDir) {
   fs.writeFileSync(path.join(appDir, 'timer.html'), standaloneTimerHtml);
   fs.writeFileSync(path.join(appDir, 'styles', 'variables.css'), readAsset('styles', 'variables.css'));
   fs.writeFileSync(path.join(appDir, 'styles', 'timer.css'), readAsset('styles', 'timer.css'));
+  fs.writeFileSync(path.join(appDir, 'js', 'display-settings.js'), readAsset('js', 'display-settings.js'));
   fs.writeFileSync(path.join(appDir, 'js', 'toast.js'), readAsset('js', 'toast.js'));
   fs.writeFileSync(path.join(appDir, 'js', 'audio.js'), readAsset('js', 'audio.js'));
   fs.writeFileSync(path.join(appDir, 'js', 'timer-core.js'), readAsset('js', 'timer-core.js'));
@@ -1146,9 +1397,22 @@ function generateStandaloneExe(config, savePath, onProgress = () => {}) {
         }
       }
 
-      onProgress(35, '生成应用文件...');
+      onProgress(35, '收集本机字体...');
+      const fontResult = embedUsedSystemFonts(config);
+      const exportConfig = fontResult.config;
+      if (fontResult.embeddedFamilies.length > 0) {
+        log(
+          'info',
+          `已打包本机字体 ${fontResult.embeddedFamilies.length} 个: ${fontResult.embeddedFamilies.join(', ')}`
+        );
+      }
+      if (fontResult.missingFamilies.length > 0) {
+        log('warn', `未找到可打包的本机字体: ${fontResult.missingFamilies.join(', ')}`);
+      }
+
+      onProgress(40, '生成应用文件...');
       const appDir = path.join(packageDir, 'resources', 'app');
-      generateStandaloneAppFiles(config, appDir);
+      generateStandaloneAppFiles(exportConfig, appDir);
       log('info', '应用文件生成完成');
 
       onProgress(45, '准备可执行文件...');
@@ -1242,6 +1506,7 @@ module.exports = {
   defaultConfig,
   validateConfig,
   validateConfigWithWarnings,
+  migrateConfigToV5,
   serializeConfig,
   parseConfig,
   getBuiltInTemplates,
@@ -1254,11 +1519,11 @@ module.exports = {
   saveCustomTemplate,
   deleteCustomTemplate,
   getAllTemplates,
-  migrateV2ToV3,
   readConfig,
   writeConfig,
   consumeMigrationInfo,
   readAsset,
+  getSystemFonts,
   getLatestChangelog,
   extractBody,
   copyDir,

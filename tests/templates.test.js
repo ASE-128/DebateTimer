@@ -33,7 +33,7 @@ describe('内置模板', () => {
   it.each(templates)('$name 的 config 为合法 version 3 配置', (template) => {
     const config = validateConfig(template.config);
 
-    expect(config.version).toBe(3);
+    expect(config.version).toBe(5);
     expect(typeof config.eventName).toBe('string');
     expect(config.eventName.length).toBeGreaterThan(0);
 
@@ -78,7 +78,7 @@ describe('内置模板', () => {
     const template = templates.find((t) => t.id === id);
     expect(template).toBeDefined();
     const config = validateConfig(template.config);
-    expect(config.version).toBe(3);
+    expect(config.version).toBe(5);
     expect(config.segments.length).toBeGreaterThan(0);
     const names = config.segments.map((s) => s.name).join('|');
     for (const keyword of keywords) {

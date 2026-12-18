@@ -426,106 +426,6 @@ body {
   bottom: 10px;
 }
 
-/* 预览区水印内边距与实际计时页一致，避免被控制面板遮挡 */
-#timerPreview .watermark {
-  padding-bottom: 90px;
-}
-
-/* 预览区：将计时页中基于 viewport 的 vw/vh 单位映射为基于预览容器可视尺寸，
-   确保缩放后字体/组件大小与计时页保持一致，而非跟随编辑器窗口 viewport。 */
-#timerPreview .segment-name-large {
-  font-size: clamp(80px, calc(var(--preview-visual-width) * 0.15 / var(--preview-scale, 1)), 180px);
-}
-
-#timerPreview .single-timer {
-  font-size: clamp(80px, calc(var(--preview-visual-width) * 0.15 / var(--preview-scale, 1)), 180px);
-}
-
-#timerPreview .dual-timer {
-  gap: clamp(40px, calc(var(--preview-visual-width) * 0.08 / var(--preview-scale, 1)), 100px);
-}
-
-#timerPreview .dual-time {
-  font-size: clamp(60px, calc(var(--preview-visual-width) * 0.12 / var(--preview-scale, 1)), 140px);
-}
-
-#timerPreview .control-panel {
-  max-width: calc(var(--preview-visual-width) * 0.9 / var(--preview-scale, 1));
-  max-height: calc(var(--preview-visual-height) * 0.8 / var(--preview-scale, 1));
-}
-
-/* 模拟计时页 @media (max-width: 1000px) 断点 */
-#timerPreview.preview-tablet .top-band {
-  padding: calc(8px / var(--preview-scale, 1)) calc(16px / var(--preview-scale, 1));
-  height: auto;
-  min-height: calc(64px / var(--preview-scale, 1));
-}
-
-#timerPreview.preview-tablet .team-name {
-  max-width: calc(160px / var(--preview-scale, 1));
-  font-size: calc(18px * var(--font-scale) / var(--preview-scale, 1));
-}
-
-#timerPreview.preview-tablet .team-topic {
-  font-size: calc(12px * var(--font-scale) / var(--preview-scale, 1));
-}
-
-#timerPreview.preview-tablet .single-timer {
-  font-size: clamp(60px, calc(var(--preview-visual-width) * 0.18 / var(--preview-scale, 1)), 120px);
-}
-
-#timerPreview.preview-tablet .dual-time {
-  font-size: clamp(48px, calc(var(--preview-visual-width) * 0.14 / var(--preview-scale, 1)), 100px);
-}
-
-#timerPreview.preview-tablet .control-panel button .btn-key {
-  display: none;
-}
-
-#timerPreview.preview-tablet .control-panel button {
-  padding: calc(8px / var(--preview-scale, 1)) calc(10px / var(--preview-scale, 1));
-}
-
-#timerPreview.preview-tablet .control-group {
-  padding: 0 calc(4px / var(--preview-scale, 1));
-}
-
-/* 模拟计时页 @media (max-width: 768px) 断点 */
-#timerPreview.preview-mobile .control-panel {
-  bottom: calc(12px / var(--preview-scale, 1));
-  padding: calc(6px / var(--preview-scale, 1)) calc(8px / var(--preview-scale, 1));
-  border-radius: calc(12px / var(--preview-scale, 1));
-}
-
-#timerPreview.preview-mobile .top-band {
-  height: auto;
-  min-height: calc(56px / var(--preview-scale, 1));
-}
-
-#timerPreview.preview-mobile .team-label {
-  font-size: calc(9px * var(--font-scale) / var(--preview-scale, 1));
-}
-
-#timerPreview.preview-mobile .segment-name {
-  font-size: calc(36px * var(--font-scale) / var(--preview-scale, 1));
-}
-
-#timerPreview.preview-mobile .segment-name-large {
-  font-size: calc(56px * var(--font-scale) / var(--preview-scale, 1));
-}
-
-#timerPreview.preview-mobile .side-label {
-  font-size: calc(13px * var(--font-scale) / var(--preview-scale, 1));
-}
-
-#timerPreview.preview-mobile .event-name {
-  font-size: calc(22px * var(--font-scale) / var(--preview-scale, 1));
-}
-
-#timerPreview.preview-mobile .dual-timer {
-  gap: calc(24px / var(--preview-scale, 1));
-}
-
 /* === 状态栏拖拽手柄 === */
 .top-band-resize-handle {
   position: absolute;
@@ -552,7 +452,8 @@ body {
   box-shadow: var(--shadow-lg);
   min-width: 220px;
   max-width: 280px;
-  overflow: hidden;
+  max-height: 80vh;
+  overflow: auto;
   animation: toolbarFadeIn 0.2s ease;
 }
 

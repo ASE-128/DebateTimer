@@ -13,7 +13,7 @@
     <div id="migrationNotification" class="migration-notification" style="display:none;">
       <div class="migration-notification-content">
         <span class="migration-icon">ℹ</span>
-        <span class="migration-text">检测到旧版配置，已自动迁移到 3.0 格式，原配置已备份为 <code id="migrationBackupPath">config.json.v2.bak</code></span>
+        <span class="migration-text">检测到旧版配置，已自动迁移到新版格式，原配置已备份为 <code id="migrationBackupPath">config.json.v4.bak</code></span>
         <button id="migrationCloseBtn" class="btn">知道了</button>
       </div>
     </div>
@@ -115,6 +115,28 @@
               </button>
               <div class="editor-preview-segment">
                 <label>预览环节<select id="previewSegmentSelect"></select></label>
+              </div>
+              <div class="editor-preview-segment">
+                <label>画面比例
+                  <select id="previewAspectRatioSelect">
+                    <option value="16:9">16:9</option>
+                    <option value="16:10">16:10</option>
+                    <option value="4:3">4:3</option>
+                    <option value="21:9">21:9</option>
+                  </select>
+                </label>
+              </div>
+              <div class="editor-preview-segment">
+                <label>预览缩放
+                  <select id="previewZoomSelect">
+                    <option value="0">适合区域</option>
+                    <option value="50">50%</option>
+                    <option value="75">75%</option>
+                    <option value="100">100%</option>
+                    <option value="125">125%</option>
+                    <option value="150">150%</option>
+                  </select>
+                </label>
               </div>
               <span class="editor-hint" id="previewEditHint">
                 点击文字打开浮动工具栏，拖动文字调整位置；点击状态栏空白处可调整状态栏样式。
@@ -300,6 +322,8 @@
         <div class="toolbar-body">
           <label id="toolbarTextContentLabel">内容<input id="toolbarTextContent" type="text" /></label>
           <label>字体<select id="toolbarFontFamily"></select></label>
+          <button id="refreshSystemFontsBtn" class="btn" type="button" title="读取本机可用字体">刷新本机字体</button>
+          <label>导入可再分发字体<input id="embeddedFontFiles" type="file" accept=".ttf,.otf,.woff2,font/ttf,font/otf,font/woff2" multiple /></label>
           <label>字号(px)<input id="toolbarFontSize" type="number" min="8" max="200" /></label>
           <label>颜色<input id="toolbarTextColor" type="color" /></label>
         </div>
@@ -385,6 +409,7 @@
     </div>
 
     <script src="js/toast.js"></script>
+    <script src="js/display-settings.js"></script>
     <script src="js/editor-app.js"></script>
   </body>
 </html>

@@ -13,14 +13,12 @@ function calculateWindowGeometry() {
   const margin = 0.9;
   const width = Math.round(screenW * margin);
   const height = Math.round(screenH * margin);
-  const baseWidth = 1600;
-  const baseHeight = Math.max(600, Math.round((baseWidth * screenH) / screenW));
-  return { width, height, baseWidth, baseHeight };
+  return { width, height };
 }
 
 function createEditorWindow() {
   log('info', '创建编辑窗口');
-  const { width, height, baseWidth, baseHeight } = calculateWindowGeometry();
+  const { width, height } = calculateWindowGeometry();
 
   editorWindow = new BrowserWindow({
     width,
@@ -31,7 +29,6 @@ function createEditorWindow() {
       nodeIntegration: false
     }
   });
-  editorWindow.__timerBaseSize = { width: baseWidth, height: baseHeight };
   editorWindow.on('closed', () => {
     editorWindow = null;
     if (timerWindow && !timerWindow.isDestroyed()) {
@@ -44,7 +41,7 @@ function createEditorWindow() {
 
 function createTimerWindow() {
   log('info', '创建计时窗口');
-  const { width, height, baseWidth, baseHeight } = calculateWindowGeometry();
+  const { width, height } = calculateWindowGeometry();
 
   timerWindow = new BrowserWindow({
     width,
@@ -57,8 +54,6 @@ function createTimerWindow() {
       nodeIntegration: false
     }
   });
-
-  timerWindow.__timerBaseSize = { width: baseWidth, height: baseHeight };
 
   timerWindow.on('closed', () => {
     timerWindow = null;

@@ -1,9 +1,97 @@
 import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import exportModule from '../js/main/export.js';
+import displaySettings from '../js/display-settings.js';
 
-const { defaultConfig, validateConfig, validateConfigWithWarnings, parseConfig } = exportModule;
+const {
+  defaultConfig,
+  validateConfig,
+  validateConfigWithWarnings,
+  parseConfig,
+  migrateConfigToV5,
+  generateStandaloneAppFiles
+} = exportModule;
 
 describe('配置校验与警告', () => {
+  it('按画面比例得到相同比例的参考布局坐标，不固定输出分辨率', () => {
+    expect(displaySettings.getDesignSize('16:9')).toEqual({ width: 1600, height: 900 });
+    expect(displaySettings.getDesignSize('4:3')).toEqual({ width: 1200, height: 900 });
+    expect(displaySettings.getNearestAspectRatio(2560, 1080)).toBe('21:9');
+  });
+
+  it('为配置补齐画面比例与预览缩放，并拒绝非法取值', () => {
+    const defaults = defaultConfig();
+    const configured = validateConfig({ display: { aspectRatio: '4:3', previewZoom: 75 } });
+    const invalid = validateConfig({ display: { aspectRatio: 'invalid', previewZoom: 999 } });
+
+    expect(defaults.version).toBe(5);
+    expect(defaults.display).toEqual({ aspectRatio: '16:9', previewZoom: 0 });
+    expect(defaults.display).not.toHaveProperty('width');
+    expect(defaults.display).not.toHaveProperty('height');
+    expect(configured.display).toEqual({ aspectRatio: '4:3', previewZoom: 75 });
+    expect(invalid.display).toEqual(defaults.display);
+  });
+
+  it('直接校验旧版宽高字段时自动转换为最接近的比例', () => {
+    const config = validateConfig({ display: { width: 1280, height: 800, previewZoom: 50 } });
+    expect(config.display).toEqual({ aspectRatio: '16:10', previewZoom: 50 });
+  });
+
+  it('迁移旧版配置时保留内容并转换分辨率为画面比例', () => {
+    const migrated = migrateConfigToV5({
+      version: 4,
+      display: { width: 1920, height: 1080, previewZoom: 75 },
+      eventName: '迁移赛事',
+      teams: { affirmative: '甲队', negative: '乙队' },
+      topics: { affirmative: '立论', negative: '反驳' }
+    });
+
+    expect(migrated.version).toBe(5);
+    expect(migrated.display).toEqual({ aspectRatio: '16:9', previewZoom: 75 });
+    expect(migrated.eventName).toBe('迁移赛事');
+  });
+
+  it('独立包保存画面比例设置并在启动前覆盖系统设备缩放', () => {
+    const appDir = fs.mkdtempSync(path.join(os.tmpdir(), 'debate-timer-display-'));
+    try {
+      generateStandaloneAppFiles({ display: { aspectRatio: '16:10', previewZoom: 75 } }, appDir);
+      const mainJs = fs.readFileSync(path.join(appDir, 'main.js'), 'utf8');
+      const preloadJs = fs.readFileSync(path.join(appDir, 'preload.js'), 'utf8');
+      const timerHtml = fs.readFileSync(path.join(appDir, 'timer.html'), 'utf8');
+
+      expect(mainJs).toContain("appendSwitch('force-device-scale-factor', '1')");
+      expect(mainJs.indexOf('force-device-scale-factor')).toBeLessThan(mainJs.indexOf('app.whenReady'));
+      expect(preloadJs).toContain('"display":{"aspectRatio":"16:10","previewZoom":75}');
+      expect(timerHtml).toContain('<script src="js/display-settings.js"></script>');
+      expect(fs.existsSync(path.join(appDir, 'js', 'display-settings.js'))).toBe(true);
+    } finally {
+      fs.rmSync(appDir, { recursive: true, force: true });
+    }
+  });
+
+  it('独立包配置保留已授权导入字体并过滤无效字体', () => {
+    const fonts = [
+      { family: 'Open Font', data: 'data:font/ttf;base64,Zm9udA==' },
+      { family: 'Bad Font', data: 'data:image/png;base64,Zm9udA==' }
+    ];
+    const config = validateConfig({ theme: { embeddedFonts: fonts } });
+    const appDir = fs.mkdtempSync(path.join(os.tmpdir(), 'debate-timer-fonts-'));
+    try {
+      generateStandaloneAppFiles(config, appDir);
+      const preloadJs = fs.readFileSync(path.join(appDir, 'preload.js'), 'utf8');
+      const timerHtml = fs.readFileSync(path.join(appDir, 'timer.html'), 'utf8');
+
+      expect(config.theme.embeddedFonts).toEqual([fonts[0]]);
+      expect(preloadJs).toContain('"embeddedFonts":[{"family":"Open Font","data":"data:font/ttf;base64,Zm9udA=="}]');
+      expect(timerHtml).toContain('window.__STANDALONE_APP__ = true');
+      expect(timerHtml).not.toContain('data:font/ttf;base64,Zm9udA==');
+    } finally {
+      fs.rmSync(appDir, { recursive: true, force: true });
+    }
+  });
+
   it('缺失字段时使用默认值并生成 warning', () => {
     const { config, warnings } = validateConfigWithWarnings({});
     const def = defaultConfig();

@@ -70,7 +70,7 @@ describe('自定义模板', () => {
     expect(templates[0].name).toBe('我的模板');
     expect(templates[0].builtin).toBe(false);
     expect(templates[0].config).toBeDefined();
-    expect(templates[0].config.version).toBe(3);
+    expect(templates[0].config.version).toBe(5);
   });
 
   it('保存同名模板会覆盖并返回 overwritten: true', () => {

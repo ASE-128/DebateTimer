@@ -29,7 +29,7 @@ module.exports = {
   readConfig: exportModule.readConfig,
   writeConfig: exportModule.writeConfig,
   validateConfig: exportModule.validateConfig,
-  migrateV2ToV3: exportModule.migrateV2ToV3,
+  migrateConfigToV4: exportModule.migrateConfigToV4,
   generateStandaloneExe: exportModule.generateStandaloneExe,
   generateStandaloneAppFiles: exportModule.generateStandaloneAppFiles,
   generateInnoScript: exportModule.generateInnoScript,

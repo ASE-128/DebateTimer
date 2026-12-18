@@ -31,6 +31,23 @@ body {
   position: relative;
 }
 
+body.display-canvas-mode {
+  width: 100vw;
+  height: 100vh;
+  display: grid;
+  place-items: center;
+}
+
+.timer-shell.display-canvas-mode {
+  width: var(--canvas-width, 1600px);
+  height: var(--canvas-height, 900px);
+  min-height: 0;
+  container-name: timer-stage;
+  container-type: size;
+  transform: scale(var(--canvas-scale, 1));
+  transform-origin: center;
+}
+
 .timer-shell .bg-layer {
   position: absolute;
   inset: 0;
@@ -330,6 +347,23 @@ body {
   transition: all 300ms ease;
   max-width: 90vw;
   overflow-x: auto;
+}
+
+.display-canvas-mode .control-panel {
+  max-width: 90cqw;
+}
+
+.display-canvas-mode .segment-name-large,
+.display-canvas-mode .single-timer {
+  font-size: clamp(80px, 15cqw, 180px);
+}
+
+.display-canvas-mode .dual-timer {
+  gap: clamp(40px, 8cqw, 100px);
+}
+
+.display-canvas-mode .dual-time {
+  font-size: clamp(60px, 12cqw, 140px);
 }
 
 .control-panel:hover {
@@ -807,53 +841,104 @@ body {
 
 /* === 响应式 === */
 @media (max-width: 1000px) {
-  .top-band { padding: 8px 16px; height: auto; min-height: 64px; }
-  .team-name { max-width: 160px; font-size: calc(18px * var(--font-scale)); }
-  .team-topic { font-size: calc(12px * var(--font-scale)); }
-  .control-panel button .btn-key { display: none; }
-  .control-panel button { padding: 8px 10px; }
-  .control-group { padding: 0 4px; }
-  .main-area { padding-bottom: 88px; }
-  .single-timer { font-size: clamp(56px, 18vw, 120px); }
-  .dual-time { font-size: clamp(48px, 14vw, 100px); }
+  .timer-shell:not(.display-canvas-mode) .top-band { padding: 8px 16px; height: auto; min-height: 64px; }
+  .timer-shell:not(.display-canvas-mode) .team-name { max-width: 160px; font-size: calc(18px * var(--font-scale)); }
+  .timer-shell:not(.display-canvas-mode) .team-topic { font-size: calc(12px * var(--font-scale)); }
+  .timer-shell:not(.display-canvas-mode) .control-panel button .btn-key { display: none; }
+  .timer-shell:not(.display-canvas-mode) .control-panel button { padding: 8px 10px; }
+  .timer-shell:not(.display-canvas-mode) .control-group { padding: 0 4px; }
+  .timer-shell:not(.display-canvas-mode) .main-area { padding-bottom: 88px; }
+  .timer-shell:not(.display-canvas-mode) .single-timer { font-size: clamp(56px, 18vw, 120px); }
+  .timer-shell:not(.display-canvas-mode) .dual-time { font-size: clamp(48px, 14vw, 100px); }
 }
 
 @media (max-width: 768px) {
-  .control-panel {
+  .timer-shell:not(.display-canvas-mode) .control-panel {
     bottom: 12px;
     padding: 6px 8px;
     border-radius: 12px;
   }
-  .top-band { height: auto; min-height: 56px; }
-  .team-label { font-size: 9px; }
-  .segment-name { font-size: calc(36px * var(--font-scale)); }
-  .segment-name-large { font-size: calc(56px * var(--font-scale)); }
-  .side-label { font-size: calc(13px * var(--font-scale)); }
-  .event-name { font-size: calc(22px * var(--font-scale)); }
-  .dual-timer { gap: 24px; }
-  .main-area { padding-bottom: 72px; }
+  .timer-shell:not(.display-canvas-mode) .top-band { height: auto; min-height: 56px; }
+  .timer-shell:not(.display-canvas-mode) .team-label { font-size: 9px; }
+  .timer-shell:not(.display-canvas-mode) .segment-name { font-size: calc(36px * var(--font-scale)); }
+  .timer-shell:not(.display-canvas-mode) .segment-name-large { font-size: calc(56px * var(--font-scale)); }
+  .timer-shell:not(.display-canvas-mode) .side-label { font-size: calc(13px * var(--font-scale)); }
+  .timer-shell:not(.display-canvas-mode) .event-name { font-size: calc(22px * var(--font-scale)); }
+  .timer-shell:not(.display-canvas-mode) .dual-timer { gap: 24px; }
+  .timer-shell:not(.display-canvas-mode) .main-area { padding-bottom: 72px; }
 }
 
 /* === 极端缩放 / 矮窗口：压缩垂直占用，避免固定面板压住内容 === */
 @media (max-height: 620px) {
-  .top-band { padding: 4px 16px; min-height: 48px; }
-  .main-area { padding: 8px 24px 64px; gap: 4px; }
-  .event-name { font-size: calc(16px * var(--font-scale)); margin-bottom: 0; }
-  .segment-name { font-size: calc(28px * var(--font-scale)); }
-  .segment-name-large { font-size: calc(32px * var(--font-scale)); }
-  .timer-display { gap: 6px; margin: 4px 0; }
-  .single-timer { font-size: clamp(44px, 15vh, 96px); }
-  .dual-time { font-size: clamp(36px, 12vh, 72px); }
-  .watermark, .judge-bar { padding: 4px 0 56px; }
-  .design-by { display: none; }
+  .timer-shell:not(.display-canvas-mode) .top-band { padding: 4px 16px; min-height: 48px; }
+  .timer-shell:not(.display-canvas-mode) .main-area { padding: 8px 24px 64px; gap: 4px; }
+  .timer-shell:not(.display-canvas-mode) .event-name { font-size: calc(16px * var(--font-scale)); margin-bottom: 0; }
+  .timer-shell:not(.display-canvas-mode) .segment-name { font-size: calc(28px * var(--font-scale)); }
+  .timer-shell:not(.display-canvas-mode) .segment-name-large { font-size: calc(32px * var(--font-scale)); }
+  .timer-shell:not(.display-canvas-mode) .timer-display { gap: 6px; margin: 4px 0; }
+  .timer-shell:not(.display-canvas-mode) .single-timer { font-size: clamp(44px, 15vh, 96px); }
+  .timer-shell:not(.display-canvas-mode) .dual-time { font-size: clamp(36px, 12vh, 72px); }
+  .timer-shell:not(.display-canvas-mode) .watermark,
+  .timer-shell:not(.display-canvas-mode) .judge-bar { padding: 4px 0 56px; }
+  .timer-shell:not(.display-canvas-mode) .design-by { display: none; }
 }
 
 /* === 极矮窗口（约 300% 缩放）：允许页面滚动，控制面板保持可见 === */
 @media (max-height: 420px) {
-  body { overflow-y: auto; }
-  .main-area { padding-bottom: 64px; }
-  .watermark, .judge-bar { padding: 4px 0 64px; }
-  .control-panel { padding: 4px 6px; }
+  body:not(.display-canvas-mode) { overflow-y: auto; }
+  .timer-shell:not(.display-canvas-mode) .main-area { padding-bottom: 64px; }
+  .timer-shell:not(.display-canvas-mode) .watermark,
+  .timer-shell:not(.display-canvas-mode) .judge-bar { padding: 4px 0 64px; }
+  .timer-shell:not(.display-canvas-mode) .control-panel { padding: 4px 6px; }
+}
+
+@container timer-stage (max-width: 1000px) {
+  .display-canvas-mode .top-band { padding: 8px 16px; height: auto; min-height: 64px; }
+  .display-canvas-mode .team-name { max-width: 160px; font-size: calc(18px * var(--font-scale)); }
+  .display-canvas-mode .team-topic { font-size: calc(12px * var(--font-scale)); }
+  .display-canvas-mode .control-panel button .btn-key { display: none; }
+  .display-canvas-mode .control-panel button { padding: 8px 10px; }
+  .display-canvas-mode .control-group { padding: 0 4px; }
+  .display-canvas-mode .main-area { padding-bottom: 88px; }
+  .display-canvas-mode .single-timer { font-size: clamp(56px, 18cqw, 120px); }
+  .display-canvas-mode .dual-time { font-size: clamp(48px, 14cqw, 100px); }
+}
+
+@container timer-stage (max-width: 768px) {
+  .display-canvas-mode .control-panel {
+    bottom: 12px;
+    padding: 6px 8px;
+    border-radius: 12px;
+  }
+  .display-canvas-mode .top-band { height: auto; min-height: 56px; }
+  .display-canvas-mode .team-label { font-size: 9px; }
+  .display-canvas-mode .segment-name { font-size: calc(36px * var(--font-scale)); }
+  .display-canvas-mode .segment-name-large { font-size: calc(56px * var(--font-scale)); }
+  .display-canvas-mode .side-label { font-size: calc(13px * var(--font-scale)); }
+  .display-canvas-mode .event-name { font-size: calc(22px * var(--font-scale)); }
+  .display-canvas-mode .dual-timer { gap: 24px; }
+  .display-canvas-mode .main-area { padding-bottom: 72px; }
+}
+
+@container timer-stage (max-height: 620px) {
+  .display-canvas-mode .top-band { padding: 4px 16px; min-height: 48px; }
+  .display-canvas-mode .main-area { padding: 8px 24px 64px; gap: 4px; }
+  .display-canvas-mode .event-name { font-size: calc(16px * var(--font-scale)); margin-bottom: 0; }
+  .display-canvas-mode .segment-name { font-size: calc(28px * var(--font-scale)); }
+  .display-canvas-mode .segment-name-large { font-size: calc(32px * var(--font-scale)); }
+  .display-canvas-mode .timer-display { gap: 6px; margin: 4px 0; }
+  .display-canvas-mode .single-timer { font-size: clamp(44px, 15cqh, 96px); }
+  .display-canvas-mode .dual-time { font-size: clamp(36px, 12cqh, 72px); }
+  .display-canvas-mode .watermark,
+  .display-canvas-mode .judge-bar { padding: 4px 0 56px; }
+  .display-canvas-mode .design-by { display: none; }
+}
+
+@container timer-stage (max-height: 420px) {
+  .display-canvas-mode .main-area { padding-bottom: 64px; }
+  .display-canvas-mode .watermark,
+  .display-canvas-mode .judge-bar { padding: 4px 0 64px; }
+  .display-canvas-mode .control-panel { padding: 4px 6px; }
 }
 
 /* === 窄且矮：赛前设置弹窗使用紧凑间距 === */

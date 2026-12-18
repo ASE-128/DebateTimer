@@ -1,7 +1,7 @@
 const CHANNELS = {
   LOAD_CONFIG: 'load-config',
   GET_APP_VERSION: 'get-app-version',
-  GET_TIMER_BASE_SIZE: 'get-timer-base-size',
+  GET_SYSTEM_FONTS: 'get-system-fonts',
   GET_LATEST_CHANGELOG: 'get-latest-changelog',
   CONSUME_MIGRATION_INFO: 'consume-migration-info',
   LOG: 'log',

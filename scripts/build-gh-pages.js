@@ -11,6 +11,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const displaySettings = require('../js/display-settings');
 
 const projectRoot = path.join(__dirname, '..');
 const docsDir = path.join(projectRoot, 'docs');
@@ -28,7 +29,8 @@ function escapeHtml(str) {
 
 function defaultConfig() {
   return {
-    version: 3,
+    version: 5,
+    display: { aspectRatio: '16:9', previewZoom: 0 },
     eventName: '新建辩论赛事',
     teams: { affirmative: '正方', negative: '反方' },
     topics: { affirmative: '正方辩题', negative: '反方辩题' },
@@ -43,6 +45,7 @@ function defaultConfig() {
       fontSizeScale: 1,
       customFont: '',
       customFontName: '',
+      embeddedFonts: [],
       colors: {
         affirmative: '#c0392b',
         negative: '#2980b9',
@@ -290,10 +293,18 @@ function buildEditorPolyfill(config, themePresets, appVersion, changelog, builtI
       var releasePromise = loadLatestRelease();
 
       window.electronAPI = {
+        isDesktopApp: false,
+        getSystemFonts: function () {
+          if (typeof window.queryLocalFonts !== 'function') {
+            return Promise.reject(new Error('当前浏览器不支持读取本机字体'));
+          }
+          return window.queryLocalFonts().then(function (fonts) {
+            return Array.from(new Set(fonts.map(function (font) { return String(font.family || '').trim(); }).filter(Boolean)));
+          });
+        },
         loadConfig: function () { return Promise.resolve(clone(currentConfig())); },
         resolvePreset: function (preset, colorMode) { return Promise.resolve(resolvePreset(preset, colorMode)); },
         getAppVersion: function () { return Promise.resolve(window.__APP_VERSION__ || '0.0.0'); },
-        getTimerBaseSize: function () { return Promise.resolve({ width: 1600, height: 900 }); },
         getLatestChangelog: function () { return Promise.resolve(window.__WEB_CHANGELOG__ || ''); },
         consumeMigrationInfo: function () { return Promise.resolve(null); },
         saveConfig: function (config) { return Promise.resolve(writeConfig(clone(config))); },
@@ -436,12 +447,38 @@ function buildEditorPolyfill(config, themePresets, appVersion, changelog, builtI
 }
 
 function loadConfig(configPath) {
+  let config;
   if (configPath) {
     const absPath = path.resolve(projectRoot, configPath);
     console.log(`加载配置: ${absPath}`);
-    return JSON.parse(fs.readFileSync(absPath, 'utf8'));
+    config = JSON.parse(fs.readFileSync(absPath, 'utf8'));
+  } else {
+    config = defaultConfig();
   }
-  return defaultConfig();
+
+  const display = config.display || {};
+  const aspectRatio =
+    display.aspectRatio ||
+    (display.width && display.height
+      ? displaySettings.getNearestAspectRatio(display.width, display.height)
+      : displaySettings.DEFAULT_ASPECT_RATIO);
+  const previewZoom = Number(display.previewZoom ?? 0);
+  config.version = 5;
+  config.display = {
+    aspectRatio: displaySettings.normalizeAspectRatio(aspectRatio),
+    previewZoom: [0, 50, 75, 100, 125, 150].includes(previewZoom) ? previewZoom : 0
+  };
+  config.theme = config.theme || {};
+  config.theme.embeddedFonts = Array.isArray(config.theme.embeddedFonts)
+    ? config.theme.embeddedFonts
+        .filter((font) => font && typeof font === 'object')
+        .map((font) => ({ family: String(font.family || ''), data: String(font.data || '') }))
+        .filter(
+          (font) =>
+            /^[\p{L}\p{N}_ -]{1,80}$/u.test(font.family) && /^data:font\/(?:ttf|otf|woff2);base64,/i.test(font.data)
+        )
+    : [];
+  return config;
 }
 
 function ensureDir(dir) {
@@ -599,6 +636,7 @@ function build() {
     '  <script src="js/toast.js"></script>',
     '  <script src="js/audio.js"></script>',
     '  <script src="js/timer-core.js"></script>',
+    '  <script src="js/display-settings.js"></script>',
     '  <script src="js/timer-app.js"></script>',
     '</body>',
     '</html>'
@@ -639,7 +677,7 @@ function build() {
   copyFile(path.join(projectRoot, 'styles', 'editor.css'), path.join(docsDir, 'styles', 'editor.css'));
 
   // --- 复制 JS ---
-  const jsFiles = ['toast.js', 'audio.js', 'timer-core.js', 'timer-app.js', 'editor-app.js'];
+  const jsFiles = ['toast.js', 'audio.js', 'timer-core.js', 'display-settings.js', 'timer-app.js', 'editor-app.js'];
   for (const file of jsFiles) {
     copyFile(path.join(projectRoot, 'js', file), path.join(docsDir, 'js', file));
   }
