@@ -7,6 +7,11 @@ function log(level, message) {
 }
 
 const fonts = ['system-ui', 'SimSun', 'Microsoft YaHei', 'KaiTi', 'Segoe UI', 'Inter', 'Noto Sans SC'];
+let systemFonts = [];
+const DEFAULT_DISPLAY_SETTINGS = {
+  aspectRatio: window.DebateTimerDisplay.DEFAULT_ASPECT_RATIO,
+  previewZoom: 0
+};
 const SIDE_LABEL_DEFAULTS = {
   affirmative: '正方发言中',
   negative: '反方发言中',
@@ -43,7 +48,7 @@ let resizeStartY = 0;
 
 // 预览区缩放与环节切换状态
 let previewScale = 1;
-let timerBaseSize = { width: 1600, height: 900 };
+let timerBaseSize = window.DebateTimerDisplay.getDesignSize(DEFAULT_DISPLAY_SETTINGS.aspectRatio);
 let currentPreviewSegmentIndex = 0;
 
 // 高频 DOM 引用缓存，避免在 renderSegments / renderSegmentNav 等热路径中反复查询
@@ -73,6 +78,8 @@ function cacheDom() {
   dom.previewNegativeLabel = document.getElementById('previewNegativeLabel');
   dom.previewTopBand = document.getElementById('previewTopBand');
   dom.previewSegmentSelect = document.getElementById('previewSegmentSelect');
+  dom.previewAspectRatioSelect = document.getElementById('previewAspectRatioSelect');
+  dom.previewZoomSelect = document.getElementById('previewZoomSelect');
   dom.segmentsRoot = document.getElementById('segments');
   dom.segmentNav = document.getElementById('segmentNav');
   dom.textEditToolbar = document.getElementById('textEditToolbar');
@@ -122,6 +129,8 @@ function cacheDom() {
   dom.toolbarTextContent = document.getElementById('toolbarTextContent');
   dom.toolbarTextContentLabel = document.getElementById('toolbarTextContentLabel');
   dom.toolbarFontFamily = document.getElementById('toolbarFontFamily');
+  dom.refreshSystemFontsBtn = document.getElementById('refreshSystemFontsBtn');
+  dom.embeddedFontFiles = document.getElementById('embeddedFontFiles');
   dom.toolbarFontSize = document.getElementById('toolbarFontSize');
   dom.toolbarTextColor = document.getElementById('toolbarTextColor');
   dom.toolbarStatusBarColor = document.getElementById('toolbarStatusBarColor');
@@ -160,13 +169,72 @@ function renderFonts() {
     if (!select) return;
     const currentVal = select.value;
     select.innerHTML = '';
-    fonts.forEach((font) => {
+    const embeddedFonts = (currentConfig?.theme?.embeddedFonts || []).filter(
+      (font) => font && typeof font.family === 'string'
+    );
+    const availableFonts = [...new Set([...fonts, ...systemFonts, ...embeddedFonts.map((font) => font.family)])];
+    if (currentVal && !availableFonts.includes(currentVal)) availableFonts.push(currentVal);
+    availableFonts.sort((a, b) => {
+      const aIndex = fonts.indexOf(a);
+      const bIndex = fonts.indexOf(b);
+      return (aIndex < 0 ? fonts.length : aIndex) - (bIndex < 0 ? fonts.length : bIndex) || a.localeCompare(b);
+    });
+    availableFonts.forEach((font) => {
       const option = document.createElement('option');
       option.value = font;
       option.textContent = font;
       select.appendChild(option);
     });
     if (currentVal) select.value = currentVal;
+  });
+}
+
+async function loadSystemFonts(userInitiated = false) {
+  try {
+    if (window.electronAPI?.isDesktopApp && window.electronAPI.getSystemFonts) {
+      systemFonts = await window.electronAPI.getSystemFonts();
+    } else if (userInitiated && typeof window.queryLocalFonts === 'function') {
+      const localFonts = await window.queryLocalFonts();
+      systemFonts = [...new Set(localFonts.map((font) => String(font.family || '').trim()).filter(Boolean))];
+    } else if (userInitiated) {
+      showToast('当前浏览器不支持读取本机字体，请使用桌面版编辑器', 'warning');
+      return;
+    } else {
+      return;
+    }
+    renderFonts();
+    showToast(`已读取 ${systemFonts.length} 种本机字体`, 'info');
+  } catch (error) {
+    log('error', `读取本机字体失败: ${error.message}`);
+    showToast(`读取本机字体失败：${error.message}`, 'error');
+  }
+}
+
+function readEmbeddedFont(file) {
+  const extension = file.name.split('.').pop().toLowerCase();
+  const mimeType = { ttf: 'font/ttf', otf: 'font/otf', woff2: 'font/woff2' }[extension];
+  if (!mimeType) throw new Error(`不支持的字体格式: ${file.name}`);
+  const family = file.name
+    .replace(/\.(ttf|otf|woff2)$/i, '')
+    .replace(/[^\p{L}\p{N}_ -]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80);
+  if (!family) throw new Error(`无法从文件名生成字体名称: ${file.name}`);
+
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error(`读取字体文件失败: ${file.name}`));
+    reader.onload = () => {
+      const result = String(reader.result || '');
+      const separator = result.indexOf(',');
+      if (separator < 0) {
+        reject(new Error(`字体文件编码失败: ${file.name}`));
+        return;
+      }
+      resolve({ family, data: `data:${mimeType};base64,${result.slice(separator + 1)}` });
+    };
+    reader.readAsDataURL(file);
   });
 }
 
@@ -394,11 +462,17 @@ function applyCustomFontToPreview(theme = {}) {
     dom.previewCustomFontFace = style;
   }
 
+  const faces = (Array.isArray(theme.embeddedFonts) ? theme.embeddedFonts : [])
+    .filter((font) => font?.family && font?.data)
+    .map((font) => `@font-face { font-family: '${font.family}'; src: url('${font.data}'); font-display: block; }`);
   if (customFontUrl) {
-    style.textContent = `@font-face { font-family: '${customFontName}'; src: url('${customFontUrl}'); }`;
+    faces.unshift(
+      `@font-face { font-family: '${customFontName}'; src: url('${customFontUrl}'); font-display: block; }`
+    );
+    style.textContent = faces.join('\n');
     preview.style.setProperty('--text-font-family', `'${customFontName}', ${baseFont}`);
   } else {
-    style.textContent = '';
+    style.textContent = faces.join('\n');
     preview.style.setProperty('--text-font-family', baseFont);
   }
 }
@@ -417,20 +491,7 @@ function initPreviewScale() {
   const wrapper = dom.editorPreviewWrapper;
   if (!preview || !wrapper) return;
 
-  window.electronAPI
-    ?.getTimerBaseSize?.()
-    .then((size) => {
-      if (size?.width && size?.height) {
-        timerBaseSize = size;
-        preview.style.width = `${timerBaseSize.width}px`;
-        preview.style.height = `${timerBaseSize.height}px`;
-        updatePreviewScale();
-      }
-    })
-    .catch((err) => {
-      log('warn', `获取计时基准尺寸失败: ${err?.message || err}`);
-    });
-
+  preview.classList.add('display-canvas-mode');
   preview.style.width = `${timerBaseSize.width}px`;
   preview.style.height = `${timerBaseSize.height}px`;
   preview.style.minHeight = 'auto';
@@ -443,20 +504,32 @@ function initPreviewScale() {
   }
 }
 
+function applyPreviewDisplaySettings(settings = DEFAULT_DISPLAY_SETTINGS) {
+  const aspectRatio = window.DebateTimerDisplay.normalizeAspectRatio(settings.aspectRatio);
+  const { width, height } = window.DebateTimerDisplay.getDesignSize(aspectRatio);
+  timerBaseSize = { width, height };
+
+  const preview = dom.timerPreview;
+  if (!preview) return;
+  preview.classList.add('display-canvas-mode');
+  preview.style.width = `${width}px`;
+  preview.style.height = `${height}px`;
+  preview.style.setProperty('--canvas-width', `${width}px`);
+  preview.style.setProperty('--canvas-height', `${height}px`);
+  if (dom.previewAspectRatioSelect) dom.previewAspectRatioSelect.value = aspectRatio;
+  if (dom.previewZoomSelect) dom.previewZoomSelect.value = String(Number(settings.previewZoom) || 0);
+  updatePreviewScale();
+}
+
 function updatePreviewScale() {
   const wrapper = dom.editorPreviewWrapper;
   const preview = dom.timerPreview;
   if (!wrapper || !preview) return;
-  const rect = wrapper.getBoundingClientRect();
-  const scale = Math.min(rect.width / timerBaseSize.width, rect.height / timerBaseSize.height, 1);
+  const fitScale = Math.min(wrapper.clientWidth / timerBaseSize.width, wrapper.clientHeight / timerBaseSize.height);
+  const zoom = Number(dom.previewZoomSelect?.value ?? currentConfig?.display?.previewZoom ?? 0);
+  const scale = zoom > 0 ? zoom / 100 : fitScale;
   previewScale = scale;
   preview.style.setProperty('--preview-scale', scale);
-  preview.style.setProperty('--preview-base-width', `${timerBaseSize.width}px`);
-  preview.style.setProperty('--preview-base-height', `${timerBaseSize.height}px`);
-  preview.style.setProperty('--preview-visual-width', `${rect.width}px`);
-  preview.style.setProperty('--preview-visual-height', `${rect.height}px`);
-  preview.classList.toggle('preview-tablet', rect.width <= 1000);
-  preview.classList.toggle('preview-mobile', rect.width <= 768);
 }
 
 function updatePreviewSegmentSelect() {
@@ -665,14 +738,28 @@ function adjustPreviewSegmentNameFontSize() {
     if (el) el.style.fontSize = '';
     return;
   }
-  const baseWidth = timerBaseSize.width;
-  const maxFontSize = Math.min(Math.max(baseWidth * 0.14, 48), 180);
-  el.style.fontSize = `${maxFontSize}px`;
+  const configuredSize = Number(currentConfig?.layout?.segmentName?.fontSize || 0);
+  el.style.fontSize = configuredSize > 0 ? `${configuredSize}px` : '';
 }
 
 function fillEditorUI(config) {
   if (!config) return;
   currentConfig = config;
+  const display = config.display || {};
+  currentConfig.display = {
+    ...DEFAULT_DISPLAY_SETTINGS,
+    ...display,
+    aspectRatio: window.DebateTimerDisplay.normalizeAspectRatio(
+      display.aspectRatio ||
+        (display.width && display.height
+          ? window.DebateTimerDisplay.getNearestAspectRatio(display.width, display.height)
+          : DEFAULT_DISPLAY_SETTINGS.aspectRatio)
+    )
+  };
+  delete currentConfig.display.width;
+  delete currentConfig.display.height;
+  applyPreviewDisplaySettings(currentConfig.display);
+  renderFonts();
   if (!Array.isArray(currentConfig.schedule)) {
     currentConfig.schedule = [];
   }
@@ -1577,7 +1664,13 @@ function gatherConfig() {
   const bgImage = theme.backgroundImage || '';
 
   return {
-    version: 3,
+    version: 5,
+    display: {
+      aspectRatio: window.DebateTimerDisplay.normalizeAspectRatio(
+        dom.previewAspectRatioSelect?.value || currentConfig?.display?.aspectRatio
+      ),
+      previewZoom: Number(dom.previewZoomSelect?.value || 0)
+    },
     eventName: dom.previewEventName?.textContent || '新建辩论赛事',
     teams: {
       affirmative: dom.previewAffirmativeTeamName?.textContent || '正方',
@@ -1598,6 +1691,7 @@ function gatherConfig() {
       fontSizeScale: theme.fontSizeScale || 1,
       customFont: theme.customFont || '',
       customFontName: theme.customFontName || '',
+      embeddedFonts: Array.isArray(theme.embeddedFonts) ? theme.embeddedFonts : [],
       colors: theme.colors || {
         affirmative: '#c0392b',
         negative: '#2980b9',
@@ -1749,7 +1843,16 @@ function showTextToolbar(element, layoutKey) {
   if (dom.toolbarTextContentLabel) {
     dom.toolbarTextContentLabel.style.display = layoutKey === 'judges' ? 'none' : '';
   }
-  if (fontSelect) fontSelect.value = element.style.fontFamily || currentConfig?.theme?.fontFamily || 'system-ui';
+  if (fontSelect) {
+    const selectedFont = element.style.fontFamily || currentConfig?.theme?.fontFamily || 'system-ui';
+    if (![...fontSelect.options].some((option) => option.value === selectedFont)) {
+      const option = document.createElement('option');
+      option.value = selectedFont;
+      option.textContent = selectedFont;
+      fontSelect.appendChild(option);
+    }
+    fontSelect.value = selectedFont;
+  }
 
   const computedSize = parseFloat(element.style.fontSize) || parseFloat(getComputedStyle(element).fontSize);
   if (sizeInput) sizeInput.value = Math.round(computedSize);
@@ -2197,6 +2300,7 @@ cacheDom();
 initPreviewScale();
 renderFonts();
 loadConfig().then(showMigrationNoticeIfNeeded);
+if (window.electronAPI?.isDesktopApp) loadSystemFonts();
 bindSegmentActions();
 bindSegmentNavDragDrop();
 bindTextDragAndEdit();
@@ -2239,6 +2343,26 @@ dom.previewSegmentSelect?.addEventListener('change', (event) => {
   if (!Number.isNaN(index)) updatePreviewForSegment(index);
 });
 
+dom.previewAspectRatioSelect?.addEventListener('change', (event) => {
+  if (!currentConfig) return;
+  currentConfig.display = {
+    ...DEFAULT_DISPLAY_SETTINGS,
+    ...currentConfig.display,
+    aspectRatio: window.DebateTimerDisplay.normalizeAspectRatio(event.target.value)
+  };
+  applyPreviewDisplaySettings(currentConfig.display);
+});
+
+dom.previewZoomSelect?.addEventListener('change', (event) => {
+  if (!currentConfig) return;
+  currentConfig.display = {
+    ...DEFAULT_DISPLAY_SETTINGS,
+    ...currentConfig.display,
+    previewZoom: Number(event.target.value)
+  };
+  updatePreviewScale();
+});
+
 dom.toolbarBgImage?.addEventListener('change', (event) => {
   const file = event.target.files && event.target.files[0];
   if (!file) return;
@@ -2259,6 +2383,37 @@ dom.toolbarBgImage?.addEventListener('change', (event) => {
     applyBackgroundToPreview(currentConfig.theme);
   };
   reader.readAsDataURL(file);
+});
+
+dom.refreshSystemFontsBtn?.addEventListener('click', () => loadSystemFonts(true));
+
+dom.embeddedFontFiles?.addEventListener('change', async (event) => {
+  const files = Array.from(event.target.files || []);
+  event.target.value = '';
+  if (!files.length) return;
+  const accepted = window.confirm(
+    '请确认这些字体的许可允许将字体文件嵌入并随独立计时器分发。系统自带字体通常不允许再分发；仅继续导入您有权分发的字体。'
+  );
+  if (!accepted) return;
+  try {
+    const importedFonts = await Promise.all(files.map(readEmbeddedFont));
+    if (!currentConfig) throw new Error('配置尚未加载，无法导入字体');
+    currentConfig.theme = currentConfig.theme || {};
+    const embeddedFonts = new Map(
+      (Array.isArray(currentConfig.theme.embeddedFonts) ? currentConfig.theme.embeddedFonts : []).map((font) => [
+        font.family,
+        font
+      ])
+    );
+    importedFonts.forEach((font) => embeddedFonts.set(font.family, font));
+    currentConfig.theme.embeddedFonts = [...embeddedFonts.values()];
+    renderFonts();
+    applyCustomFontToPreview(currentConfig.theme);
+    showToast(`已导入 ${importedFonts.length} 种字体，可在字体列表中选择`, 'info');
+  } catch (error) {
+    log('error', `导入字体失败: ${error.message}`);
+    showToast(`导入字体失败：${error.message}`, 'error');
+  }
 });
 
 // 点击空白处关闭工具栏
@@ -2404,7 +2559,35 @@ dom.exportTimerBtn.addEventListener('click', async () => {
     exportProgressOverlay.classList.add('active');
   }
   try {
-    const result = await window.electronAPI.exportStandalone(gatherConfig());
+    const config = gatherConfig();
+    const embeddedFonts = config.theme.embeddedFonts || [];
+    if (
+      (embeddedFonts.length || config.theme.customFont) &&
+      !window.confirm('独立计时器将内嵌配置中的字体文件。请确认您有权将这些字体随软件一同分发。')
+    ) {
+      return;
+    }
+    const embeddedFamilies = new Set(embeddedFonts.map((font) => font.family));
+    if (config.theme.customFont) embeddedFamilies.add(config.theme.customFontName || 'CustomFont');
+    const usedFonts = new Set([
+      config.theme.fontFamily,
+      ...(config.theme.customFont ? [config.theme.customFontName || 'CustomFont'] : []),
+      ...Object.values(config.layout || {})
+        .map((item) => item?.fontFamily)
+        .filter(Boolean)
+    ]);
+    const nonEmbeddedFonts = [...usedFonts].filter(
+      (font) => font && !embeddedFamilies.has(font) && !['system-ui', 'sans-serif', 'serif', 'monospace'].includes(font)
+    );
+    if (
+      nonEmbeddedFonts.length &&
+      !window.confirm(
+        `这些字体不会自动从本机复制到独立包：${nonEmbeddedFonts.join('、')}\n目标设备需安装同名字体才能保持相同外观。是否继续导出？`
+      )
+    ) {
+      return;
+    }
+    const result = await window.electronAPI.exportStandalone(config);
     if (result?.ok) {
       log('info', `独立计时器已导出: ${result.path}`);
       if (result.message) {

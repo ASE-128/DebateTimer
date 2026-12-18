@@ -2,7 +2,9 @@
 
 let config = null;
 let engine = null;
-const isStandalone = !!window.__STANDALONE_CONFIG__;
+let canvasResizeHandler = null;
+const isStandalone = Boolean(window.__STANDALONE_APP__ || window.__STANDALONE_CONFIG__);
+const timerShellEl = document.querySelector('.timer-shell');
 
 function log(level, message) {
   if (window.electronAPI?.log) {
@@ -312,11 +314,17 @@ function applyCustomFont(theme) {
     style.id = 'custom-font-face';
     document.head.appendChild(style);
   }
+  const faces = (Array.isArray(theme?.embeddedFonts) ? theme.embeddedFonts : [])
+    .filter((font) => font?.family && font?.data)
+    .map((font) => `@font-face { font-family: '${font.family}'; src: url('${font.data}'); font-display: block; }`);
   if (customFontUrl) {
-    style.textContent = `@font-face { font-family: '${customFontName}'; src: url('${customFontUrl}'); }`;
+    faces.unshift(
+      `@font-face { font-family: '${customFontName}'; src: url('${customFontUrl}'); font-display: block; }`
+    );
+    style.textContent = faces.join('\n');
     document.documentElement.style.setProperty('--text-font-family', `'${customFontName}', ${baseFont}`);
   } else {
-    style.textContent = '';
+    style.textContent = faces.join('\n');
     document.documentElement.style.setProperty('--text-font-family', baseFont);
   }
 }
@@ -612,6 +620,7 @@ function render(state) {
 async function initTimerApp() {
   config = window.__STANDALONE_CONFIG__ || (await window.electronAPI.loadConfig());
   log('info', `计时页初始化，${isStandalone ? '独立模式' : '编辑页模式'}`);
+  applyDisplayCanvas(config.display);
   engine = new TimerEngine(config, render);
   applyTheme(config.theme || {});
   finishInit();
@@ -622,6 +631,24 @@ async function initTimerApp() {
   if (isStandalone) {
     openStandaloneSetup();
   }
+}
+
+function applyDisplayCanvas(display = {}) {
+  if (!timerShellEl || window.__EMBED_MODE__) return;
+  const { width, height } = window.DebateTimerDisplay.getDesignSize(display.aspectRatio);
+  document.body.classList.add('display-canvas-mode');
+  timerShellEl.classList.add('display-canvas-mode');
+  timerShellEl.style.setProperty('--canvas-width', `${width}px`);
+  timerShellEl.style.setProperty('--canvas-height', `${height}px`);
+
+  const updateScale = () => {
+    const scale = Math.min(window.innerWidth / width, window.innerHeight / height);
+    timerShellEl.style.setProperty('--canvas-scale', String(Math.max(scale, 0.01)));
+  };
+  updateScale();
+  if (canvasResizeHandler) window.removeEventListener('resize', canvasResizeHandler);
+  canvasResizeHandler = updateScale;
+  window.addEventListener('resize', canvasResizeHandler);
 }
 
 // 门户页嵌入模式：不弹赛前设置，直接定位到指定环节并按需开始计时。
@@ -778,6 +805,7 @@ function openStandaloneSetup() {
 async function refreshFromConfig(nextConfig) {
   config = nextConfig || (await window.electronAPI.loadConfig());
   log('info', '配置已同步，刷新计时页');
+  applyDisplayCanvas(config.display);
   applyTheme(config.theme || {});
   engine.segments = config.segments || [];
   engine.currentIndex = 0;
