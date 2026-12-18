@@ -1,6 +1,6 @@
 # 辩论赛计时器（DebateTimer）
 
-**版本：3.6.0** | 作者：Chen Yu | 许可证：GPL-3.0
+**版本：3.6.1** | 作者：Chen Yu | 许可证：GPL-3.0
 
 DebateTimer 是一款基于 Electron 的离线桌面辩论赛计时器，提供编辑器与计时两种视图，支持导出为独立 Windows 安装程序以便比赛现场脱机使用。
 
