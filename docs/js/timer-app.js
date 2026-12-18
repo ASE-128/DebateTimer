@@ -106,6 +106,9 @@ let resolvedStatusBarCache = null;
 
 function getLayoutFontScale() {
   if (typeof window === 'undefined') return 1;
+  // 画布模式下整个设计外壳已由 --canvas-scale 等比缩放，内部字号与状态栏
+  // 高度必须保持设计坐标；再按真实窗口高度压缩会造成二次缩放、比例失调。
+  if (document.body?.classList.contains('display-canvas-mode')) return 1;
   return Math.min(1, Math.max(0.35, window.innerHeight / SHORT_VIEWPORT_BASE_HEIGHT));
 }
 
@@ -415,7 +418,13 @@ function adjustSegmentNameFontSize() {
     parent.clientWidth - parseFloat(parentStyle.paddingLeft || 0) - parseFloat(parentStyle.paddingRight || 0);
   if (parentWidth <= 0) return;
 
-  const maxFontSize = Math.min(Math.max(window.innerWidth * 0.14, 48), 180);
+  // 画布模式下标题处于固定设计宽度的外壳内，字号基准取设计宽度，
+  // 不能用真实窗口宽度，否则 resize 时会与 --canvas-scale 叠加成二次缩放。
+  const canvasShell = document.querySelector('.timer-shell.display-canvas-mode');
+  const canvasWidth = canvasShell
+    ? parseFloat(canvasShell.style.getPropertyValue('--canvas-width')) || 1600
+    : window.innerWidth;
+  const maxFontSize = Math.min(Math.max(canvasWidth * 0.14, 48), 180);
   const minFontSize = 32;
 
   segmentNameEl.style.fontSize = `${maxFontSize}px`;
