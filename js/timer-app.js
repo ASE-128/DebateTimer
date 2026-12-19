@@ -84,6 +84,7 @@ function applySideLabelLayout(side) {
   }
   sideLabelEl.style.fontSize = settings.fontSize > 0 ? `${settings.fontSize}px` : '';
   sideLabelEl.style.fontFamily = settings.fontFamily || '';
+  sideLabelEl.style.fontWeight = settings.fontWeight > 0 ? String(settings.fontWeight) : '';
   sideLabelEl.style.color = settings.color || '';
 }
 
@@ -167,6 +168,11 @@ function applyLayoutSettings() {
     } else {
       el.style.fontFamily = '';
     }
+    if (settings.fontWeight && settings.fontWeight > 0) {
+      el.style.fontWeight = String(settings.fontWeight);
+    } else {
+      el.style.fontWeight = '';
+    }
     if (settings.color) {
       el.style.color = settings.color;
     } else {
@@ -193,12 +199,12 @@ function applyTheme(theme = config.theme || {}) {
     resolvedStatusBar = { ...variant.statusBar, ...theme.statusBar };
   }
 
-  document.documentElement.style.setProperty('--accent-affirmative', resolvedColors?.affirmative || '#e74c3c');
-  document.documentElement.style.setProperty('--accent-negative', resolvedColors?.negative || '#3498db');
-  document.documentElement.style.setProperty('--accent-neutral', resolvedColors?.neutral || '#ffffff');
-  document.documentElement.style.setProperty('--accent-title', resolvedColors?.title || '#5dade2');
-  document.documentElement.style.setProperty('--text-color', resolvedColors?.text || '#f0f2f5');
-  document.documentElement.style.setProperty('--bg-color', resolvedBg || '#0b0e14');
+  document.documentElement.style.setProperty('--accent-affirmative', resolvedColors?.affirmative || '#e0473d');
+  document.documentElement.style.setProperty('--accent-negative', resolvedColors?.negative || '#3f7fe0');
+  document.documentElement.style.setProperty('--accent-neutral', resolvedColors?.neutral || '#f4f1ea');
+  document.documentElement.style.setProperty('--accent-title', resolvedColors?.title || '#8fb0ff');
+  document.documentElement.style.setProperty('--text-color', resolvedColors?.text || '#f4f1ea');
+  document.documentElement.style.setProperty('--bg-color', resolvedBg || '#07080b');
 
   const bgType = theme.backgroundType || 'color';
   const bgImageSettings = theme.backgroundImageSettings || {
@@ -229,7 +235,7 @@ function applyTheme(theme = config.theme || {}) {
     bgLayer.style.backgroundSize = `${bgImageSettings.scaleX || 100}% ${bgImageSettings.scaleY || 100}%`;
     bgLayer.style.backgroundPosition = `calc(50% + ${bgImageSettings.offsetX || 0}%) calc(50% + ${bgImageSettings.offsetY || 0}%)`;
     bgLayer.style.backgroundRepeat = 'no-repeat';
-    bgLayer.style.backgroundColor = theme.backgroundColor || '#0b0e14';
+    bgLayer.style.backgroundColor = theme.backgroundColor || '#07080b';
     bgLayer.style.opacity = bgImageSettings.opacity !== undefined ? bgImageSettings.opacity : 1;
   } else if (bgType === 'gradient' && theme.backgroundGradient && bgLayer) {
     const grad = theme.backgroundGradient;
@@ -241,7 +247,7 @@ function applyTheme(theme = config.theme || {}) {
     bgLayer.style.opacity = 1;
   } else if (bgLayer) {
     bgLayer.style.backgroundImage = 'none';
-    bgLayer.style.background = theme.backgroundColor || '#0b0e14';
+    bgLayer.style.background = theme.backgroundColor || '#07080b';
     bgLayer.style.backgroundSize = '';
     bgLayer.style.backgroundPosition = '';
     bgLayer.style.backgroundRepeat = '';
@@ -252,6 +258,11 @@ function applyTheme(theme = config.theme || {}) {
   document.body.style.fontFamily = baseFont;
   document.documentElement.style.setProperty('--font-family', baseFont);
   document.documentElement.style.setProperty('--font-scale', theme.fontSizeScale || 1);
+
+  // 记分牌数字字体由主题 token 控制（修复历史上 token 存在但 CSS 不消费的问题）
+  if (theme.tokens?.timerFontFamily) {
+    document.documentElement.style.setProperty('--font-timer', theme.tokens.timerFontFamily);
+  }
 
   // 应用状态栏设置（矮窗口下按比例压缩）
   resolvedStatusBarCache = resolvedStatusBar;

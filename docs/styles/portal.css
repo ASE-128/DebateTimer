@@ -815,12 +815,12 @@ h1 em::after {
 
 .theme-preview {
   --pv-radius: 2px;
-  --pv-bg: #1a1d24;
-  --pv-aff: #e74c3c;
-  --pv-neg: #2563eb;
+  --pv-bg: #11141b;
+  --pv-aff: #e0473d;
+  --pv-neg: #3f7fe0;
   --pv-fw: 500;
   --pv-track: 2px;
-  --pv-bar: #e74c3c;
+  --pv-bar: #e0473d;
   --pv-shadow: 0 30px 60px -30px #000;
   --pv-control: transparent;
   --pv-control-border: rgba(244, 241, 234, 0.14);
@@ -892,24 +892,24 @@ h1 em::after {
 /* 经典 */
 .theme-preview[data-preset="classic"] {
   --pv-radius: 14px;
-  --pv-bg: #1a1a1a;
-  --pv-aff: #c0392b;
-  --pv-neg: #2980b9;
+  --pv-bg: #07080b;
+  --pv-aff: #e0473d;
+  --pv-neg: #3f7fe0;
   --pv-fw: 700;
   --pv-track: 4px;
-  --pv-bar: linear-gradient(90deg, #c0392b, #2980b9);
+  --pv-bar: linear-gradient(90deg, #e0473d, #3f7fe0);
   --pv-control: rgba(255, 255, 255, 0.08);
 }
 
 /* 广播竞技 */
 .theme-preview[data-preset="broadcast"] {
   --pv-radius: 4px;
-  --pv-bg: #0b0e14;
-  --pv-aff: #e74c3c;
-  --pv-neg: #2563eb;
+  --pv-bg: #07080b;
+  --pv-aff: #e0473d;
+  --pv-neg: #3f7fe0;
   --pv-fw: 900;
   --pv-track: 5px;
-  --pv-bar: #e74c3c;
+  --pv-bar: #e0473d;
   --pv-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
   --pv-control: rgba(255, 255, 255, 0.1);
   --pv-control-border: transparent;
@@ -920,12 +920,12 @@ h1 em::after {
 /* 专业克制 */
 .theme-preview[data-preset="restrained"] {
   --pv-radius: 2px;
-  --pv-bg: #1a1d24;
-  --pv-aff: #e74c3c;
-  --pv-neg: #2563eb;
+  --pv-bg: #11141b;
+  --pv-aff: #e0473d;
+  --pv-neg: #3f7fe0;
   --pv-fw: 500;
   --pv-track: 2px;
-  --pv-bar: #e74c3c;
+  --pv-bar: #e0473d;
   --pv-shadow: 0 30px 60px -30px #000;
   --pv-control: transparent;
 }
@@ -935,12 +935,12 @@ h1 em::after {
 /* 活力校园 */
 .theme-preview[data-preset="vibrant"] {
   --pv-radius: 20px;
-  --pv-bg: #1a1d24;
-  --pv-aff: #e74c3c;
-  --pv-neg: #2563eb;
+  --pv-bg: #14171f;
+  --pv-aff: #e0473d;
+  --pv-neg: #3f7fe0;
   --pv-fw: 900;
   --pv-track: 12px;
-  --pv-bar: linear-gradient(90deg, #ffd93d, #e74c3c 55%, #2563eb);
+  --pv-bar: linear-gradient(90deg, #f5c542, #e0473d 55%, #3f7fe0);
   --pv-shadow: 0 20px 0 -8px rgba(224, 71, 61, 0.18), 0 40px 70px -30px rgba(63, 127, 224, 0.5);
   --pv-control: rgba(255, 255, 255, 0.08);
 }

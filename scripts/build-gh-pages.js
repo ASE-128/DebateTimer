@@ -39,23 +39,23 @@ function defaultConfig() {
       colorMode: 'dark',
       backgroundType: 'color',
       backgroundImage: '',
-      backgroundColor: '#1a1a1a',
-      backgroundGradient: { start: '#1a1a1a', end: '#0b0e14', angle: 135 },
+      backgroundColor: '#07080b',
+      backgroundGradient: { start: '#11141b', end: '#07080b', angle: 135 },
       fontFamily: 'system-ui',
       fontSizeScale: 1,
       customFont: '',
       customFontName: '',
       embeddedFonts: [],
       colors: {
-        affirmative: '#c0392b',
-        negative: '#2980b9',
-        title: '#3498db',
-        text: '#ffffff',
-        neutral: '#ffffff'
+        affirmative: '#e0473d',
+        negative: '#3f7fe0',
+        title: '#8fb0ff',
+        text: '#f4f1ea',
+        neutral: '#f4f1ea'
       },
       statusBar: {
         height: 80,
-        background: 'linear-gradient(90deg, rgba(231, 76, 60, 0.25) 0%, rgba(52, 152, 219, 0.25) 100%)',
+        background: 'linear-gradient(90deg, rgba(224, 71, 61, 0.22) 0%, rgba(63, 127, 224, 0.22) 100%)',
         color: ''
       },
       backgroundImageSettings: {
@@ -80,7 +80,8 @@ function defaultConfig() {
         capTransform: 'uppercase',
         capSpacing: '2px',
         shadowLevel: 'default',
-        timerFontFamily: "'JetBrains Mono', 'SF Mono', 'Courier New', Consolas, monospace"
+        timerFontFamily:
+          "'Bahnschrift', 'DIN Alternate', 'JetBrains Mono', 'SF Mono', 'Cascadia Code', Consolas, 'Courier New', monospace"
       }
     },
     layout: {

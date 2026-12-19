@@ -324,6 +324,16 @@
           <label>字体<select id="toolbarFontFamily"></select></label>
           <button id="refreshSystemFontsBtn" class="btn" type="button" title="读取本机可用字体">刷新本机字体</button>
           <label>导入可再分发字体<input id="embeddedFontFiles" type="file" accept=".ttf,.otf,.woff2,font/ttf,font/otf,font/woff2" multiple /></label>
+          <label>字重<select id="toolbarFontWeight">
+            <option value="">默认（随预设）</option>
+            <option value="300">细 300</option>
+            <option value="400">常规 400</option>
+            <option value="500">中等 500</option>
+            <option value="600">半粗 600</option>
+            <option value="700">粗体 700</option>
+            <option value="800">特粗 800</option>
+            <option value="900">黑体 900</option>
+          </select></label>
           <label>字号(px)<input id="toolbarFontSize" type="number" min="8" max="200" /></label>
           <label>颜色<input id="toolbarTextColor" type="color" /></label>
         </div>
