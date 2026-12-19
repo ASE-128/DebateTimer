@@ -129,6 +129,7 @@ function cacheDom() {
   dom.toolbarTextContent = document.getElementById('toolbarTextContent');
   dom.toolbarTextContentLabel = document.getElementById('toolbarTextContentLabel');
   dom.toolbarFontFamily = document.getElementById('toolbarFontFamily');
+  dom.toolbarFontWeight = document.getElementById('toolbarFontWeight');
   dom.refreshSystemFontsBtn = document.getElementById('refreshSystemFontsBtn');
   dom.embeddedFontFiles = document.getElementById('embeddedFontFiles');
   dom.toolbarFontSize = document.getElementById('toolbarFontSize');
@@ -281,7 +282,7 @@ function defaultLayout() {
 function defaultStatusBar() {
   return {
     height: 80,
-    background: 'linear-gradient(90deg, rgba(231, 76, 60, 0.25) 0%, rgba(52, 152, 219, 0.25) 100%)',
+    background: 'linear-gradient(90deg, rgba(224, 71, 61, 0.22) 0%, rgba(63, 127, 224, 0.22) 100%)',
     color: ''
   };
 }
@@ -297,7 +298,7 @@ function defaultBackgroundImageSettings() {
 }
 
 function defaultBackgroundGradient() {
-  return { start: '#1a1a1a', end: '#0b0e14', angle: 135 };
+  return { start: '#11141b', end: '#07080b', angle: 135 };
 }
 
 function getSymmetricKey(key) {
@@ -346,6 +347,11 @@ function applyElementLayoutSettings(el, settings = {}) {
     el.style.fontFamily = settings.fontFamily;
   } else {
     el.style.fontFamily = '';
+  }
+  if (settings.fontWeight && Number(settings.fontWeight) > 0) {
+    el.style.fontWeight = String(settings.fontWeight);
+  } else {
+    el.style.fontWeight = '';
   }
   if (settings.color) {
     el.style.color = settings.color;
@@ -396,7 +402,7 @@ function applyBackgroundToPreview(theme = {}) {
     bgLayer.style.backgroundSize = `${bgImageSettings.scaleX || 100}% ${bgImageSettings.scaleY || 100}%`;
     bgLayer.style.backgroundPosition = `calc(50% + ${bgImageSettings.offsetX || 0}%) calc(50% + ${bgImageSettings.offsetY || 0}%)`;
     bgLayer.style.backgroundRepeat = 'no-repeat';
-    bgLayer.style.backgroundColor = theme.backgroundColor || '#1a1a1a';
+    bgLayer.style.backgroundColor = theme.backgroundColor || '#07080b';
     bgLayer.style.opacity = bgImageSettings.opacity !== undefined ? bgImageSettings.opacity : 1;
   } else if (bgType === 'gradient' && theme.backgroundGradient && bgLayer) {
     const grad = theme.backgroundGradient;
@@ -408,7 +414,7 @@ function applyBackgroundToPreview(theme = {}) {
     bgLayer.style.opacity = 1;
   } else if (bgLayer) {
     bgLayer.style.backgroundImage = '';
-    bgLayer.style.background = theme.backgroundColor || '#1a1a1a';
+    bgLayer.style.background = theme.backgroundColor || '#07080b';
     bgLayer.style.backgroundSize = '';
     bgLayer.style.backgroundPosition = '';
     bgLayer.style.backgroundRepeat = '';
@@ -428,14 +434,17 @@ function applyThemeToPreview(theme = {}) {
 
   const root = preview;
 
-  root.style.setProperty('--accent-affirmative', colors.affirmative || '#e74c3c');
-  root.style.setProperty('--accent-negative', colors.negative || '#3498db');
-  root.style.setProperty('--accent-neutral', colors.neutral || '#ffffff');
-  root.style.setProperty('--accent-title', colors.title || '#5dade2');
-  root.style.setProperty('--text-color', colors.text || '#f0f2f5');
-  root.style.setProperty('--bg-color', backgroundColor || '#0b0e14');
+  root.style.setProperty('--accent-affirmative', colors.affirmative || '#e0473d');
+  root.style.setProperty('--accent-negative', colors.negative || '#3f7fe0');
+  root.style.setProperty('--accent-neutral', colors.neutral || '#f4f1ea');
+  root.style.setProperty('--accent-title', colors.title || '#8fb0ff');
+  root.style.setProperty('--text-color', colors.text || '#f4f1ea');
+  root.style.setProperty('--bg-color', backgroundColor || '#07080b');
   root.style.setProperty('--font-family', theme.fontFamily || 'system-ui');
   root.style.setProperty('--font-scale', theme.fontSizeScale || 1);
+  if (theme.tokens?.timerFontFamily) {
+    root.style.setProperty('--font-timer', theme.tokens.timerFontFamily);
+  }
 
   // 在预览根上标记当前预设与色彩模式，触发 timer.css 的方向覆盖规则
   root.setAttribute('data-preset-active', preset);
@@ -793,10 +802,10 @@ function fillEditorUI(config) {
   const bgType = theme.backgroundType || 'color';
   const bgImageSettings = theme.backgroundImageSettings || defaultBackgroundImageSettings();
   dom.toolbarBgType.value = bgType;
-  dom.toolbarBgColor.value = theme.backgroundColor || '#1a1a1a';
+  dom.toolbarBgColor.value = theme.backgroundColor || '#07080b';
   if (theme.backgroundGradient) {
-    dom.toolbarBgGradientStart.value = theme.backgroundGradient.start || '#1a1a1a';
-    dom.toolbarBgGradientEnd.value = theme.backgroundGradient.end || '#0b0e14';
+    dom.toolbarBgGradientStart.value = theme.backgroundGradient.start || '#11141b';
+    dom.toolbarBgGradientEnd.value = theme.backgroundGradient.end || '#07080b';
     dom.toolbarBgGradientAngle.value = theme.backgroundGradient.angle || 135;
   }
   dom.toolbarBgImageOpacity.value = Math.round(
@@ -1643,6 +1652,9 @@ function gatherConfig() {
       const fontSize = parseFloat(el.style.fontSize);
       if (fontSize > 0) layout[key].fontSize = fontSize;
       if (el.style.fontFamily) layout[key].fontFamily = el.style.fontFamily;
+      const fontWeight = parseFloat(el.style.fontWeight);
+      if (fontWeight > 0) layout[key].fontWeight = fontWeight;
+      else delete layout[key].fontWeight;
       if (el.style.color) layout[key].color = el.style.color;
       if (PERSISTED_TEXT_LAYOUT_KEYS.has(key)) {
         layout[key].text = el.textContent || '';
@@ -1660,7 +1672,7 @@ function gatherConfig() {
 
   // 收集背景设置 - 优先从 currentConfig.theme 读取（已被 updateBackgroundToolbar 更新）
   const bgType = theme.backgroundType || 'color';
-  const bgColor = theme.backgroundColor || '#1a1a1a';
+  const bgColor = theme.backgroundColor || '#07080b';
   const bgImage = theme.backgroundImage || '';
 
   return {
@@ -1693,11 +1705,11 @@ function gatherConfig() {
       customFontName: theme.customFontName || '',
       embeddedFonts: Array.isArray(theme.embeddedFonts) ? theme.embeddedFonts : [],
       colors: theme.colors || {
-        affirmative: '#c0392b',
-        negative: '#2980b9',
-        neutral: '#ffffff',
-        title: '#3498db',
-        text: '#ffffff'
+        affirmative: '#e0473d',
+        negative: '#3f7fe0',
+        neutral: '#f4f1ea',
+        title: '#8fb0ff',
+        text: '#f4f1ea'
       },
       statusBar: statusBar,
       backgroundImageSettings: bgImageSettings,
@@ -1836,6 +1848,7 @@ function showTextToolbar(element, layoutKey) {
 
   const contentInput = dom.toolbarTextContent;
   const fontSelect = dom.toolbarFontFamily;
+  const weightSelect = dom.toolbarFontWeight;
   const sizeInput = dom.toolbarFontSize;
   const colorInput = dom.toolbarTextColor;
 
@@ -1856,6 +1869,11 @@ function showTextToolbar(element, layoutKey) {
 
   const computedSize = parseFloat(element.style.fontSize) || parseFloat(getComputedStyle(element).fontSize);
   if (sizeInput) sizeInput.value = Math.round(computedSize);
+
+  if (weightSelect) {
+    const inlineWeight = element.style.fontWeight ? String(parseInt(element.style.fontWeight, 10) || '') : '';
+    weightSelect.value = [...weightSelect.options].some((option) => option.value === inlineWeight) ? inlineWeight : '';
+  }
 
   const rgb = getComputedStyle(element).color;
   const hex = rgbToHex(rgb);
@@ -1908,6 +1926,7 @@ function updateTextToolbar() {
   if (!editingElement) return;
   const content = dom.toolbarTextContent?.value;
   const font = dom.toolbarFontFamily?.value;
+  const weight = dom.toolbarFontWeight?.value;
   const size = dom.toolbarFontSize?.value;
   const color = dom.toolbarTextColor?.value;
   const canEditContent = editingLayoutKey !== 'judges';
@@ -1916,13 +1935,17 @@ function updateTextToolbar() {
     editingElement.textContent = content;
   }
   if (font) editingElement.style.fontFamily = font;
+  if (weight) editingElement.style.fontWeight = weight;
+  else if (dom.toolbarFontWeight) editingElement.style.fontWeight = '';
   if (size) editingElement.style.fontSize = `${size}px`;
   if (color) editingElement.style.color = color;
 
-  // 对称元素只同步字体、字号和颜色，文字内容各自独立。
+  // 对称元素只同步字体、字重、字号和颜色，文字内容各自独立。
   if (currentConfig?.layout && editingLayoutKey) {
     const settings = (currentConfig.layout[editingLayoutKey] ||= {});
     if (font) settings.fontFamily = font;
+    if (weight) settings.fontWeight = Number(weight);
+    else delete settings.fontWeight;
     if (size) settings.fontSize = Number(size);
     if (color) settings.color = color;
     if (content !== undefined && canEditContent && PERSISTED_TEXT_LAYOUT_KEYS.has(editingLayoutKey)) {
@@ -1936,11 +1959,15 @@ function updateTextToolbar() {
     const symSettings = currentConfig?.layout ? (currentConfig.layout[symKey] ||= {}) : null;
     if (symEl) {
       if (font) symEl.style.fontFamily = font;
+      if (weight) symEl.style.fontWeight = weight;
+      else if (dom.toolbarFontWeight) symEl.style.fontWeight = '';
       if (size) symEl.style.fontSize = `${size}px`;
       if (color) symEl.style.color = color;
     }
     if (symSettings) {
       if (font) symSettings.fontFamily = font;
+      if (weight) symSettings.fontWeight = Number(weight);
+      else delete symSettings.fontWeight;
       if (size) symSettings.fontSize = Number(size);
       if (color) symSettings.color = color;
     }
@@ -1982,8 +2009,8 @@ function hideStatusBarToolbar() {
 function updateStatusBarToolbar() {
   const topBand = dom.previewTopBand;
   if (!topBand) return;
-  const color = dom.toolbarStatusBarColor?.value || '#e74c3c';
-  const color2 = dom.toolbarStatusBarColor2?.value || '#3498db';
+  const color = dom.toolbarStatusBarColor?.value || '#e0473d';
+  const color2 = dom.toolbarStatusBarColor2?.value || '#3f7fe0';
   const opacity = dom.toolbarStatusBarOpacity?.value || 25;
   const useGradient = dom.toolbarStatusBarGradient?.checked;
 
@@ -2047,11 +2074,11 @@ function updateBackgroundToolbar() {
   theme.backgroundType = bgType;
 
   if (bgType === 'color') {
-    theme.backgroundColor = dom.toolbarBgColor?.value || '#1a1a1a';
+    theme.backgroundColor = dom.toolbarBgColor?.value || '#07080b';
   } else if (bgType === 'gradient') {
     if (!theme.backgroundGradient) theme.backgroundGradient = {};
-    theme.backgroundGradient.start = dom.toolbarBgGradientStart?.value || '#1a1a1a';
-    theme.backgroundGradient.end = dom.toolbarBgGradientEnd?.value || '#0b0e14';
+    theme.backgroundGradient.start = dom.toolbarBgGradientStart?.value || '#11141b';
+    theme.backgroundGradient.end = dom.toolbarBgGradientEnd?.value || '#07080b';
     theme.backgroundGradient.angle = Number(dom.toolbarBgGradientAngle?.value || 135);
   } else if (bgType === 'image') {
     if (!theme.backgroundImageSettings) theme.backgroundImageSettings = {};
@@ -2319,6 +2346,7 @@ dom.migrationCloseBtn?.addEventListener('click', hideMigrationNotification);
 
 dom.toolbarTextContent?.addEventListener('input', updateTextToolbar);
 dom.toolbarFontFamily?.addEventListener('change', updateTextToolbar);
+dom.toolbarFontWeight?.addEventListener('change', updateTextToolbar);
 dom.toolbarFontSize?.addEventListener('input', updateTextToolbar);
 dom.toolbarTextColor?.addEventListener('input', updateTextToolbar);
 

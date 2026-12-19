@@ -1,15 +1,9 @@
+/* 颜色、字体族、字号缩放等令牌统一在 variables.css 的 :root 定义；
+   此处仅保留计时页专属别名，历史变量名继续可用。 */
 :root {
-  --accent-affirmative: #e74c3c;
-  --accent-negative: #3498db;
-  --accent-title: #5dade2;
-  --accent-neutral: #ffffff;
-  --text-color: #f0f2f5;
-  --bg-color: #0b0e14;
-  --font-family: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
-  --text-font-family: var(--font-family);
-  --font-mono: 'JetBrains Mono', 'SF Mono', 'Courier New', Consolas, monospace;
-  --font-timer: 'SimSun', '宋体', 'Songti SC', 'STSong', 'Noto Serif SC', 'Source Han Serif SC', serif;
-  --font-scale: 1;
+  --font-family: var(--font-text);
+  --text-font-family: var(--font-text);
+  --font-timer: var(--font-display);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -85,7 +79,7 @@ body.display-canvas-mode {
   height: auto;
   min-height: 80px;
   box-sizing: border-box;
-  background: linear-gradient(90deg, rgba(231, 76, 60, 0.25) 0%, rgba(52, 152, 219, 0.25) 100%);
+  background: linear-gradient(90deg, rgba(224, 71, 61, 0.25) 0%, rgba(63, 127, 224, 0.25) 100%);
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   position: relative;
   overflow: hidden;
@@ -305,12 +299,12 @@ body.display-canvas-mode {
 }
 
 .timer-progress-bar.urgent {
-  background: linear-gradient(90deg, #f39c12, #e74c3c) !important;
+  background: linear-gradient(90deg, var(--warning), var(--c-aff)) !important;
   animation: pulseGlow 1s ease-in-out infinite;
 }
 
 .timer-progress-bar.critical {
-  background: #e74c3c !important;
+  background: var(--c-aff) !important;
   animation: pulseGlow 0.5s ease-in-out infinite;
 }
 
@@ -352,10 +346,10 @@ body.display-canvas-mode {
   align-items: center;
   gap: 4px;
   padding: 8px 12px;
-  background: rgba(15, 23, 42, 0.75);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(10, 12, 18, 0.78);
+  border: 1px solid var(--c-line);
   border-radius: 16px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
   z-index: 100;
   transition: all 300ms ease;
   max-width: 90vw;
@@ -380,8 +374,8 @@ body.display-canvas-mode {
 }
 
 .control-panel:hover {
-  background: rgba(15, 23, 42, 0.9);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  background: rgba(10, 12, 18, 0.92);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
 }
 
 .control-panel::-webkit-scrollbar { display: none; }
@@ -427,7 +421,7 @@ body.display-canvas-mode {
 }
 
 .control-panel button.pulse {
-  background: rgba(52, 152, 219, 0.2);
+  background: rgba(63, 127, 224, 0.2);
   color: var(--accent-title);
   animation: btnPulse 300ms ease;
 }
@@ -444,24 +438,24 @@ body.display-canvas-mode {
   color: var(--accent-affirmative);
 }
 .duel-side-group button:first-child:hover {
-  background: rgba(231, 76, 60, 0.12);
+  background: rgba(224, 71, 61, 0.12);
 }
 .duel-side-group button:first-child.active {
   background: var(--accent-affirmative);
   color: #fff;
-  box-shadow: 0 0 12px rgba(231, 76, 60, 0.4);
+  box-shadow: 0 0 12px rgba(224, 71, 61, 0.4);
 }
 .duel-side-group button:last-child {
   border-color: var(--accent-negative);
   color: var(--accent-negative);
 }
 .duel-side-group button:last-child:hover {
-  background: rgba(52, 152, 219, 0.12);
+  background: rgba(63, 127, 224, 0.12);
 }
 .duel-side-group button:last-child.active {
   background: var(--accent-negative);
   color: #fff;
-  box-shadow: 0 0 12px rgba(52, 152, 219, 0.4);
+  box-shadow: 0 0 12px rgba(63, 127, 224, 0.4);
 }
 
 .control-panel button .btn-key {
@@ -472,22 +466,22 @@ body.display-canvas-mode {
 }
 
 #startBtn {
-  background: linear-gradient(135deg, var(--accent-negative), var(--accent-title));
+  background: var(--accent-negative);
   color: #fff;
   font-weight: 700;
   padding: 10px 20px;
   border-radius: 14px;
-  box-shadow: 0 4px 16px rgba(52, 152, 219, 0.3);
+  box-shadow: 0 4px 16px rgba(63, 127, 224, 0.3);
 }
 
 #startBtn:hover {
   filter: brightness(1.15);
   transform: translateY(-2px);
-  box-shadow: 0 6px 24px rgba(52, 152, 219, 0.4);
+  box-shadow: 0 6px 24px rgba(63, 127, 224, 0.4);
 }
 
 #stopBtn:hover {
-  background: rgba(231, 76, 60, 0.15);
+  background: rgba(224, 71, 61, 0.15);
   color: var(--accent-affirmative);
 }
 
@@ -598,7 +592,7 @@ body.display-canvas-mode {
 
 .standalone-setup input:focus {
   border-color: var(--accent-negative);
-  box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.15);
+  box-shadow: 0 0 0 3px rgba(63, 127, 224, 0.15);
 }
 
 .ss-judge-group {
@@ -620,20 +614,20 @@ body.display-canvas-mode {
   padding: 12px;
   border-radius: var(--radius-sm);
   border: none;
-  background: linear-gradient(135deg, var(--accent-negative), var(--accent-title));
+  background: var(--accent-negative);
   color: #fff;
   font-weight: 700;
   font-size: 15px;
   cursor: pointer;
   font-family: var(--text-font-family);
   transition: all 150ms ease;
-  box-shadow: 0 4px 16px rgba(52, 152, 219, 0.3);
+  box-shadow: 0 4px 16px rgba(63, 127, 224, 0.3);
 }
 
 .standalone-setup button:hover {
   filter: brightness(1.1);
   transform: translateY(-1px);
-  box-shadow: 0 6px 24px rgba(52, 152, 219, 0.4);
+  box-shadow: 0 6px 24px rgba(63, 127, 224, 0.4);
 }
 
 /* === 预设赛程 === */
@@ -673,7 +667,7 @@ body.display-canvas-mode {
 }
 
 .ss-schedule-item.active {
-  background: rgba(52, 152, 219, 0.15);
+  background: rgba(63, 127, 224, 0.15);
   border-color: var(--accent-negative);
 }
 
@@ -819,7 +813,7 @@ body.display-canvas-mode {
 
 .timer-modal .time-inputs input:focus {
   border-color: var(--accent-negative);
-  box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.15);
+  box-shadow: 0 0 0 3px rgba(63, 127, 224, 0.15);
 }
 
 .timer-modal button {
@@ -1028,10 +1022,10 @@ body.display-canvas-mode {
   background: var(--progress-bar-bg, var(--accent-negative));
 }
 [data-preset-active="broadcast"] .timer-progress-bar.urgent {
-  background: linear-gradient(90deg, #f39c12, #e74c3c) !important;
+  background: linear-gradient(90deg, var(--warning), var(--c-aff)) !important;
 }
 [data-preset-active="broadcast"] .timer-progress-bar.critical {
-  background: #e74c3c !important;
+  background: var(--c-aff) !important;
 }
 [data-preset-active="broadcast"] .segment-name {
   font-weight: 900;
@@ -1262,10 +1256,10 @@ body.display-canvas-mode {
   background: var(--progress-bar-bg, linear-gradient(90deg, var(--accent-affirmative), var(--accent-negative)));
 }
 [data-preset-active="vibrant"] .timer-progress-bar.urgent {
-  background: linear-gradient(90deg, #f39c12, #e74c3c) !important;
+  background: linear-gradient(90deg, var(--warning), var(--c-aff)) !important;
 }
 [data-preset-active="vibrant"] .timer-progress-bar.critical {
-  background: linear-gradient(90deg, #e74c3c, #c0392b) !important;
+  background: linear-gradient(90deg, var(--c-aff), var(--c-aff-deep)) !important;
 }
 [data-preset-active="vibrant"] .segment-name {
   font-weight: 800;

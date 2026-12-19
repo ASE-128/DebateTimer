@@ -1,5 +1,6 @@
 body {
-  background: linear-gradient(135deg, var(--bg-primary) 0%, var(--bg-secondary) 100%);
+  /* UI 底色使用纯色，不再使用对角渐变；层级由各面板自身底色与边框表达。 */
+  background: var(--bg-primary);
   height: 100vh;
   overflow: hidden;
   font-family: var(--font-text);
@@ -439,7 +440,7 @@ body {
 }
 
 .top-band-resize-handle:hover {
-  background: rgba(52, 152, 219, 0.3);
+  background: rgba(63, 127, 224, 0.3);
 }
 
 /* === 浮动工具栏通用 === */
@@ -497,7 +498,7 @@ body {
 }
 
 .toolbar-close:hover {
-  background: rgba(231, 76, 60, 0.15);
+  background: rgba(224, 71, 61, 0.15);
   color: var(--danger);
 }
 
@@ -533,7 +534,7 @@ body {
 .toolbar-body input:focus,
 .toolbar-body select:focus {
   border-color: var(--accent-negative);
-  box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.12);
+  box-shadow: 0 0 0 2px rgba(63, 127, 224, 0.12);
 }
 
 .toolbar-body input[type="color"] {
@@ -779,7 +780,7 @@ body {
 .card input:focus,
 .card select:focus {
   border-color: var(--accent-negative);
-  box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.15);
+  box-shadow: 0 0 0 3px rgba(63, 127, 224, 0.15);
 }
 
 .card input[type="color"] {
@@ -946,7 +947,7 @@ body {
 .segments-sidebar .segment-nav-item.drag-over {
   border-color: var(--accent-negative);
   border-style: dashed;
-  background: rgba(52, 152, 219, 0.1);
+  background: rgba(63, 127, 224, 0.1);
 }
 
 /* === 拖动占位符 === */
@@ -957,7 +958,7 @@ body {
   margin: 2px 0;
   flex-shrink: 0;
   animation: placeholderSlideIn 0.2s ease;
-  box-shadow: 0 0 8px rgba(52, 152, 219, 0.4);
+  box-shadow: 0 0 8px rgba(63, 127, 224, 0.4);
 }
 
 @keyframes placeholderSlideIn {
@@ -1066,7 +1067,7 @@ body {
 .segment-card .row input:focus,
 .segment-card .row select:focus {
   border-color: var(--accent-negative);
-  box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.12);
+  box-shadow: 0 0 0 2px rgba(63, 127, 224, 0.12);
 }
 
 .segment-card .row button {
@@ -1089,7 +1090,7 @@ body {
 }
 
 .segment-card .row button[data-action="del"]:hover {
-  background: rgba(231, 76, 60, 0.15);
+  background: rgba(224, 71, 61, 0.15);
   border-color: var(--danger);
   color: var(--danger);
 }
@@ -1125,7 +1126,7 @@ body {
 }
 
 .action-row button[data-action="del"]:hover {
-  background: rgba(231, 76, 60, 0.15);
+  background: rgba(224, 71, 61, 0.15);
   border-color: var(--danger);
   color: var(--danger);
 }
@@ -1187,7 +1188,7 @@ body {
 }
 
 .type-badge-none { background: rgba(90, 96, 112, 0.3); color: var(--text-muted); border: 1px solid rgba(90, 96, 112, 0.4); }
-.type-badge-single_speech { background: rgba(52, 152, 219, 0.15); color: var(--accent-negative); border: 1px solid rgba(52, 152, 219, 0.3); }
+.type-badge-single_speech { background: rgba(63, 127, 224, 0.15); color: var(--accent-negative); border: 1px solid rgba(63, 127, 224, 0.3); }
 .type-badge-single_question { background: rgba(139, 92, 246, 0.15); color: #8b5cf6; border: 1px solid rgba(139, 92, 246, 0.3); }
 .type-badge-neutral_timer { background: rgba(255, 255, 255, 0.15); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.3); }
 
@@ -1355,10 +1356,10 @@ body {
 .export-progress-bar {
   width: 0%;
   height: 100%;
-  background: linear-gradient(90deg, var(--accent-negative, #3498db), var(--accent-title, #5dade2));
+  background: var(--accent-negative, #3f7fe0);
   border-radius: 5px;
   transition: width 200ms ease;
-  box-shadow: 0 0 12px rgba(52, 152, 219, 0.4);
+  box-shadow: 0 0 12px rgba(63, 127, 224, 0.4);
 }
 
 .export-progress-text {
@@ -1488,7 +1489,7 @@ body {
 }
 
 .template-actions .btn[data-template-delete-id]:hover {
-  background: rgba(231, 76, 60, 0.15);
+  background: rgba(224, 71, 61, 0.15);
   border-color: var(--danger);
   color: var(--danger);
 }
@@ -1656,7 +1657,8 @@ body {
   gap: 12px;
 }
 
-.schedule-card label {
+.schedule-card label,
+.schedule-global-judges label {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -1666,7 +1668,8 @@ body {
   font-family: var(--font-text);
 }
 
-.schedule-card input {
+.schedule-card input,
+.schedule-global-judges input {
   width: 100%;
   padding: 8px 10px;
   border-radius: var(--radius-sm);
@@ -1679,9 +1682,10 @@ body {
   transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out);
 }
 
-.schedule-card input:focus {
+.schedule-card input:focus,
+.schedule-global-judges input:focus {
   border-color: var(--accent-negative);
-  box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.15);
+  box-shadow: 0 0 0 3px rgba(63, 127, 224, 0.15);
 }
 
 .schedule-actions {
@@ -1719,7 +1723,7 @@ body {
 }
 
 .schedule-actions button[data-action="delete"]:hover {
-  background: rgba(231, 76, 60, 0.15);
+  background: rgba(224, 71, 61, 0.15);
   border-color: var(--danger);
   color: var(--danger);
 }

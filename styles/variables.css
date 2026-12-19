@@ -1,8 +1,45 @@
+/* ============================================================
+   DebateTimer 设计令牌与共享基础样式
+   品牌方向：赛场广播 × 编辑排版（墨黑纸白 + 正红反蓝）
+   本文件是颜色/字体/形态/动效令牌的唯一事实源；
+   旧变量名保留为语义别名，timer.css / editor.css 逐步迁移。
+   ============================================================ */
 :root {
+  /* === 品牌原始色板（与 site/portal.css 对齐） === */
+  --c-ink: #07080b;
+  --c-ink-1: #0b0d12;
+  --c-ink-2: #11141b;
+  --c-ink-3: #171b24;
+  --c-paper: #f4f1ea;
+  --c-paper-dim: #b5b0a5;
+  --c-paper-mute: #8a877e;
+  --c-line: rgba(244, 241, 234, 0.1);
+  --c-line-strong: rgba(244, 241, 234, 0.18);
+  --c-aff: #e0473d;
+  --c-aff-bright: #ff5a4e;
+  --c-aff-deep: #b3352c;
+  --c-neg: #3f7fe0;
+  --c-neg-bright: #6ea2ff;
+  --c-title-dark: #8fb0ff;
+  --c-aff-soft: rgba(224, 71, 61, 0.14);
+  --c-neg-soft: rgba(63, 127, 224, 0.16);
+  --rgb-aff: 224 71 61;
+  --rgb-neg: 63 127 224;
+
+  /* === 语义状态色 === */
+  --success: #3ecf8e;
+  --warning: #f5a524;
+  --danger: #e0473d;
+  --info: #3f7fe0;
+
   /* === 字体栈 === */
   --font-text: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', 'Hiragino Sans GB', system-ui, sans-serif;
-  --font-mono: 'SF Mono', 'Courier New', Consolas, monospace;
-  --font-ui: 'Segoe UI', system-ui, sans-serif;
+  --font-ui: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'SF Mono', 'Cascadia Code', Consolas, 'Courier New', monospace;
+  /* 记分牌数字：Windows 优先 Bahnschrift（Win10+ 自带 DIN 风格），macOS 回退 DIN Alternate */
+  --font-display: 'Bahnschrift', 'DIN Alternate', 'JetBrains Mono', 'SF Mono', 'Cascadia Code', Consolas,
+    'Courier New', monospace;
+  --font-serif: 'Songti SC', 'Noto Serif CJK SC', 'Source Han Serif SC', 'SimSun', 'STSong', Georgia, serif;
 
   /* === 动画缓动与时长 === */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -11,62 +48,46 @@
   --duration-normal: 300ms;
   --duration-slow: 500ms;
 
-  /* === 布局变量 === */
+  /* === 布局与形态变量 === */
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
-  --shadow-sm: 0 2px 8px rgba(0,0,0,0.2);
-  --shadow-md: 0 8px 24px rgba(0,0,0,0.25);
-  --shadow-lg: 0 12px 40px rgba(0,0,0,0.35);
-  --shadow-glow: 0 0 60px rgba(255,255,255,0.06);
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.2);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.25);
+  --shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.35);
+  --shadow-glow: 0 0 60px rgba(255, 255, 255, 0.06);
+  --control-h: 56px;
+  --z-dock: 100;
+  --z-modal: 1000;
+  --z-toast: 9999;
+  --focus-ring: 0 0 0 2px var(--c-ink), 0 0 0 4px var(--c-neg-bright);
 
-  /* === 经典主题（默认） === */
-  --bg-primary: #0b0e14;
-  --bg-secondary: #131620;
-  --bg-card: rgba(20, 24, 35, 0.82);
-  --bg-card-hover: rgba(28, 33, 48, 0.9);
-  --border-subtle: rgba(255, 255, 255, 0.06);
-  --border-focus: rgba(255, 255, 255, 0.15);
-  --accent-affirmative: #e74c3c;
-  --accent-negative: #3498db;
-  --accent-title: #5dade2;
-  --accent-neutral: #ffffff;
-  --text-primary: #f0f2f5;
-  --text-secondary: #8e95a5;
-  --text-muted: #5a6070;
-  --success: #2ecc71;
-  --warning: #f39c12;
-  --danger: #e74c3c;
-  --info: #3498db;
+  /* === 旧版语义令牌（timer.css / editor.css / JS 注入仍在使用，保留别名） === */
+  --bg-primary: var(--c-ink);
+  --bg-secondary: var(--c-ink-2);
+  --bg-card: rgba(17, 20, 27, 0.86);
+  --bg-card-hover: rgba(23, 27, 36, 0.92);
+  --border-subtle: var(--c-line);
+  --border-focus: var(--c-line-strong);
+  --accent-affirmative: var(--c-aff);
+  --accent-negative: var(--c-neg);
+  --accent-title: var(--c-title-dark);
+  --accent-neutral: var(--c-paper);
+  --text-primary: var(--c-paper);
+  --text-secondary: var(--c-paper-dim);
+  --text-muted: var(--c-paper-mute);
   --font-scale: 1;
-}
 
-/* === 现代主题（紫橙） === */
-[data-theme="modern"] {
-  --accent-affirmative: #ff6b6b;
-  --accent-negative: #4ecdc4;
-  --accent-title: #ffe66d;
-  --accent-neutral: #ffffff;
-  --bg-primary: #0d0f15;
-  --bg-secondary: #151824;
-  --bg-card: rgba(24, 28, 40, 0.85);
-  --border-subtle: rgba(255, 255, 255, 0.07);
-}
-
-/* === 极简单色 === */
-[data-theme="monochrome"] {
-  --accent-affirmative: #e0e0e0;
-  --accent-negative: #a0a0a0;
-  --accent-title: #ffffff;
-  --accent-neutral: #ffffff;
-  --bg-primary: #000000;
-  --bg-secondary: #0a0a0a;
-  --bg-card: rgba(24, 24, 24, 0.9);
-  --border-subtle: rgba(255, 255, 255, 0.1);
+  /* timer.css 历史变量名 */
+  --text-color: var(--text-primary);
+  --bg-color: var(--bg-primary);
+  --font-family: var(--font-text);
+  --text-font-family: var(--font-text);
+  --font-timer: var(--font-display);
 }
 
 /* === 滚动条 === */
-::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--border-subtle); border-radius: 3px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
@@ -82,13 +103,20 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* === 统一键盘焦点环（鼠标点击不显示） === */
+:focus-visible {
+  outline: 2px solid var(--c-neg-bright);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
 /* === Toast 通知容器 === */
 #toast-container {
   position: fixed;
   top: 20px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 9999;
+  z-index: var(--z-toast);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -149,15 +177,15 @@ body {
   to { opacity: 0; transform: translateY(-20px) scale(0.95); }
 }
 
-/* === 模态框动画 === */
+/* === 模态框动画（toast.js 的确认框仍在使用） === */
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0,0,0,0.75);
+  background: rgba(0, 0, 0, 0.75);
   display: none;
   align-items: center;
   justify-content: center;
-  z-index: 1000;
+  z-index: var(--z-modal);
   opacity: 0;
   transition: opacity var(--duration-normal) var(--ease-out);
 }
@@ -276,7 +304,7 @@ body {
   filter: brightness(1.1);
 }
 
-/* === 玻璃拟态卡片 === */
+/* === 玻璃拟态卡片（保留给扩展/自定义样式使用） === */
 .glass-card {
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
@@ -299,4 +327,14 @@ body {
 
 @media (max-width: 600px) {
   .topbar-actions { flex-wrap: wrap; }
+}
+
+/* === 减少动画：全局兜底 === */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

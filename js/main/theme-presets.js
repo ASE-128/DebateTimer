@@ -3,15 +3,21 @@
 /**
  * 主题风格预设数据模块
  *
- * 提供 4 个风格方向：classic（经典，与历史默认一致）、broadcast（广播竞技）、
+ * 提供 4 个风格方向：classic（经典）、broadcast（广播竞技）、
  * restrained（专业克制）、vibrant（活力校园）。每个预设含 dark/light 两个色彩变体
  * 与一组形态 token。CSS 侧通过在 .timer-shell / #timerPreview 上设置
- * data-preset-active="<preset>" 属性触发对应覆盖规则；classic 不触发任何覆盖，
- * 因此经典风格渲染与历史完全一致。
+ * data-preset-active="<preset>" 属性触发对应覆盖规则。
+ *
+ * 品牌色板与 site/portal.css 对齐：墨黑 #07080b、纸白 #f4f1ea、
+ * 正红 #e0473d、反蓝 #3f7fe0；四套预设共享同一品牌色板，差异主要由形态 token 表达。
  */
 
 const VALID_PRESETS = ['classic', 'broadcast', 'restrained', 'vibrant'];
 const VALID_COLOR_MODES = ['dark', 'light'];
+
+// 记分牌数字栈：Windows 10+ 优先 Bahnschrift（DIN 风格），macOS 回退 DIN Alternate
+const TIMER_FONT_STACK =
+  "'Bahnschrift', 'DIN Alternate', 'JetBrains Mono', 'SF Mono', 'Cascadia Code', Consolas, 'Courier New', monospace";
 
 const DEFAULT_TOKENS = {
   radius: '16px',
@@ -28,38 +34,38 @@ const DEFAULT_TOKENS = {
   capTransform: 'uppercase',
   capSpacing: '2px',
   shadowLevel: 'default',
-  timerFontFamily: "'JetBrains Mono', 'SF Mono', 'Courier New', Consolas, monospace"
+  timerFontFamily: TIMER_FONT_STACK
 };
 
 const THEME_PRESETS = {
-  // 经典：与 defaultConfig 历史值完全一致，不触发任何 CSS 覆盖
+  // 经典：品牌色板下的稳妥默认，红蓝均衡、适合大多数赛场投影
   classic: {
     label: '经典',
     dark: {
       colors: {
-        affirmative: '#c0392b',
-        negative: '#2980b9',
-        title: '#3498db',
-        text: '#ffffff',
-        neutral: '#ffffff'
+        affirmative: '#e0473d',
+        negative: '#3f7fe0',
+        title: '#8fb0ff',
+        text: '#f4f1ea',
+        neutral: '#f4f1ea'
       },
-      backgroundColor: '#1a1a1a',
+      backgroundColor: '#07080b',
       statusBar: {
-        background: 'linear-gradient(90deg, rgba(231, 76, 60, 0.25) 0%, rgba(52, 152, 219, 0.25) 100%)',
+        background: 'linear-gradient(90deg, rgba(224, 71, 61, 0.22) 0%, rgba(63, 127, 224, 0.22) 100%)',
         color: ''
       }
     },
     light: {
       colors: {
-        affirmative: '#c0392b',
-        negative: '#2980b9',
-        title: '#2980b9',
+        affirmative: '#c93a31',
+        negative: '#2f6bd6',
+        title: '#2f6bd6',
         text: '#1a1d24',
         neutral: '#1a1d24'
       },
-      backgroundColor: '#f5f6f8',
+      backgroundColor: '#f4f1ea',
       statusBar: {
-        background: 'linear-gradient(90deg, rgba(192, 57, 43, 0.12) 0%, rgba(41, 128, 185, 0.12) 100%)',
+        background: 'linear-gradient(90deg, rgba(224, 71, 61, 0.1) 0%, rgba(63, 127, 224, 0.12) 100%)',
         color: ''
       }
     },
@@ -71,29 +77,29 @@ const THEME_PRESETS = {
     label: '广播竞技',
     dark: {
       colors: {
-        affirmative: '#e74c3c',
-        negative: '#2563eb',
-        title: '#5dade2',
-        text: '#ffffff',
-        neutral: '#ffffff'
+        affirmative: '#e0473d',
+        negative: '#3f7fe0',
+        title: '#9cc0ff',
+        text: '#f4f1ea',
+        neutral: '#f4f1ea'
       },
-      backgroundColor: '#0b0e14',
+      backgroundColor: '#07080b',
       statusBar: {
-        background: 'linear-gradient(90deg, rgba(231, 76, 60, 0.25) 0%, rgba(37, 99, 235, 0.25) 100%)',
+        background: 'linear-gradient(90deg, rgba(224, 71, 61, 0.28) 0%, rgba(63, 127, 224, 0.28) 100%)',
         color: ''
       }
     },
     light: {
       colors: {
-        affirmative: '#e74c3c',
-        negative: '#2563eb',
-        title: '#5dade2',
+        affirmative: '#c93a31',
+        negative: '#1d4ed8',
+        title: '#1d4ed8',
         text: '#1a1d24',
         neutral: '#1a1d24'
       },
-      backgroundColor: '#f5f6f8',
+      backgroundColor: '#f4f1ea',
       statusBar: {
-        background: 'linear-gradient(90deg, rgba(231, 76, 60, 0.15) 0%, rgba(37, 99, 235, 0.15) 100%)',
+        background: 'linear-gradient(90deg, rgba(224, 71, 61, 0.15) 0%, rgba(29, 78, 216, 0.15) 100%)',
         color: ''
       }
     },
@@ -118,13 +124,13 @@ const THEME_PRESETS = {
     label: '专业克制',
     dark: {
       colors: {
-        affirmative: '#e74c3c',
-        negative: '#2563eb',
-        title: '#e8ecf3',
-        text: '#e8ecf3',
-        neutral: '#8a90a0'
+        affirmative: '#e0473d',
+        negative: '#3f7fe0',
+        title: '#f4f1ea',
+        text: '#e6e3dc',
+        neutral: '#8a877e'
       },
-      backgroundColor: '#1a1d24',
+      backgroundColor: '#11141b',
       statusBar: {
         background: 'transparent',
         color: '#4a4f5a'
@@ -138,7 +144,7 @@ const THEME_PRESETS = {
         text: '#1a1d24',
         neutral: '#6b7280'
       },
-      backgroundColor: '#f5f6f8',
+      backgroundColor: '#f4f1ea',
       statusBar: {
         background: 'transparent',
         color: '#e3e6ec'
@@ -167,29 +173,29 @@ const THEME_PRESETS = {
     label: '活力校园',
     dark: {
       colors: {
-        affirmative: '#e74c3c',
-        negative: '#2563eb',
-        title: '#ffd93d',
-        text: '#ffffff',
-        neutral: '#ffffff'
+        affirmative: '#e0473d',
+        negative: '#3f7fe0',
+        title: '#f4f1ea',
+        text: '#f4f1ea',
+        neutral: '#f4f1ea'
       },
-      backgroundColor: '#1a1d24',
+      backgroundColor: '#14171f',
       statusBar: {
-        background: 'rgba(255, 255, 255, 0.08)',
+        background: 'rgba(244, 241, 234, 0.08)',
         color: ''
       }
     },
     light: {
       colors: {
-        affirmative: '#e74c3c',
-        negative: '#2563eb',
-        title: '#f59e0b',
+        affirmative: '#c93a31',
+        negative: '#2f6bd6',
+        title: '#1a1d24',
         text: '#1a1d24',
         neutral: '#1a1d24'
       },
-      backgroundColor: '#fff8f0',
+      backgroundColor: '#fbf7ef',
       statusBar: {
-        background: 'rgba(0, 0, 0, 0.05)',
+        background: 'rgba(7, 8, 11, 0.05)',
         color: ''
       }
     },
@@ -235,5 +241,6 @@ module.exports = {
   VALID_PRESETS,
   VALID_COLOR_MODES,
   DEFAULT_TOKENS,
+  TIMER_FONT_STACK,
   resolvePreset
 };
