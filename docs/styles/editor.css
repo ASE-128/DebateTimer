@@ -594,6 +594,19 @@ body {
   outline-offset: 2px;
 }
 
+/* 计时数字可点击调整字体与字重（不含颜色） */
+#timerPreview .single-timer,
+#timerPreview .dual-time {
+  cursor: pointer;
+}
+
+#timerPreview .single-timer:hover,
+#timerPreview .dual-time:hover {
+  outline: 1px dashed var(--accent-negative);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
 /* === 编辑界面面板特殊布局 === */
 #panel-editor.editor-panel.active {
   display: flex;

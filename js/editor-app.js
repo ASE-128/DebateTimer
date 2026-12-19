@@ -83,6 +83,10 @@ function cacheDom() {
   dom.segmentsRoot = document.getElementById('segments');
   dom.segmentNav = document.getElementById('segmentNav');
   dom.textEditToolbar = document.getElementById('textEditToolbar');
+  dom.timerFontToolbar = document.getElementById('timerFontToolbar');
+  dom.timerFontToolbarClose = document.getElementById('timerFontToolbarClose');
+  dom.timerFontFamilySelect = document.getElementById('timerFontFamilySelect');
+  dom.timerFontWeightSelect = document.getElementById('timerFontWeightSelect');
   dom.statusBarToolbar = document.getElementById('statusBarToolbar');
   dom.backgroundToolbar = document.getElementById('backgroundToolbar');
   dom.topBandResizeHandle = document.getElementById('topBandResizeHandle');
@@ -188,6 +192,33 @@ function renderFonts() {
     });
     if (currentVal) select.value = currentVal;
   });
+
+  const timerFontSelect = dom.timerFontFamilySelect;
+  if (timerFontSelect) {
+    const embeddedFonts = (currentConfig?.theme?.embeddedFonts || []).filter(
+      (font) => font && typeof font.family === 'string'
+    );
+    const availableFonts = [...new Set([...fonts, ...systemFonts, ...embeddedFonts.map((font) => font.family)])];
+    const prevValue = timerFontSelect.value;
+    timerFontSelect.innerHTML = '';
+    const defaultOption = document.createElement('option');
+    defaultOption.value = '';
+    defaultOption.textContent = '默认（随预设）';
+    timerFontSelect.appendChild(defaultOption);
+    availableFonts.forEach((font) => {
+      const option = document.createElement('option');
+      option.value = font;
+      option.textContent = font;
+      timerFontSelect.appendChild(option);
+    });
+    if (prevValue && !availableFonts.includes(prevValue)) {
+      const option = document.createElement('option');
+      option.value = prevValue;
+      option.textContent = prevValue;
+      timerFontSelect.appendChild(option);
+    }
+    if (prevValue) timerFontSelect.value = prevValue;
+  }
 }
 
 async function loadSystemFonts(userInitiated = false) {
@@ -360,6 +391,21 @@ function applyElementLayoutSettings(el, settings = {}) {
   }
 }
 
+function applyTimerFontToPreview(tokens = {}) {
+  const preview = dom.timerPreview;
+  if (!preview) return;
+  if (tokens.timerFontFamily) {
+    preview.style.setProperty('--font-timer', tokens.timerFontFamily);
+  } else {
+    preview.style.removeProperty('--font-timer');
+  }
+  if (tokens.timerFontWeight && Number(tokens.timerFontWeight) > 0) {
+    preview.style.setProperty('--font-timer-weight', String(tokens.timerFontWeight));
+  } else {
+    preview.style.removeProperty('--font-timer-weight');
+  }
+}
+
 function applyLayoutToPreview(layout = {}) {
   const preview = dom.timerPreview;
   if (!preview) return;
@@ -442,9 +488,7 @@ function applyThemeToPreview(theme = {}) {
   root.style.setProperty('--bg-color', backgroundColor || '#07080b');
   root.style.setProperty('--font-family', theme.fontFamily || 'system-ui');
   root.style.setProperty('--font-scale', theme.fontSizeScale || 1);
-  if (theme.tokens?.timerFontFamily) {
-    root.style.setProperty('--font-timer', theme.tokens.timerFontFamily);
-  }
+  applyTimerFontToPreview(theme.tokens || {});
 
   // 在预览根上标记当前预设与色彩模式，触发 timer.css 的方向覆盖规则
   root.setAttribute('data-preset-active', preset);
@@ -877,7 +921,11 @@ async function switchPreset(preset, colorMode) {
   currentConfig.theme.preset = preset;
   currentConfig.theme.colorMode = colorMode;
   currentConfig.theme.colors = { ...resolved.colors };
-  currentConfig.theme.tokens = resolved.tokens;
+  const prevTokens = currentConfig.theme.tokens || {};
+  currentConfig.theme.tokens = { ...resolved.tokens };
+  // 计时数字字体与字重为独立设置，切换风格预设时保留用户自定义值
+  if (prevTokens.timerFontFamily) currentConfig.theme.tokens.timerFontFamily = prevTokens.timerFontFamily;
+  if (prevTokens.timerFontWeight) currentConfig.theme.tokens.timerFontWeight = prevTokens.timerFontWeight;
 
   applyThemeToPreview(currentConfig.theme);
   updateSwitcherUI(preset, colorMode);
@@ -1838,10 +1886,80 @@ function addSegmentPreset(type, name, duration, side) {
   refreshSegmentPreviewState(previewCard);
 }
 
+// ==================== 计时数字字体工具栏 ====================
+function showTimerFontToolbar(element) {
+  const toolbar = dom.timerFontToolbar;
+  if (!toolbar) return;
+  hideTextToolbar();
+
+  const tokens = currentConfig?.theme?.tokens || {};
+  const timerFontSelect = dom.timerFontFamilySelect;
+  const timerWeightSelect = dom.timerFontWeightSelect;
+
+  if (timerFontSelect) {
+    const tokenFont = tokens.timerFontFamily || '';
+    // 含逗号或引号的是预设字体栈（如 Bahnschrift 回退链），视为“默认”而不是单个字体
+    const isDefault = !tokenFont || tokenFont.includes(',') || /Bahnschrift|DIN Alternate/.test(tokenFont);
+    const value = isDefault ? '' : tokenFont;
+    if (value && ![...timerFontSelect.options].some((option) => option.value === value)) {
+      const option = document.createElement('option');
+      option.value = value;
+      option.textContent = value;
+      timerFontSelect.appendChild(option);
+    }
+    timerFontSelect.value = value;
+  }
+
+  if (timerWeightSelect) {
+    const weight = Number(tokens.timerFontWeight || 0);
+    const value = weight > 0 ? String(weight) : '';
+    timerWeightSelect.value = [...timerWeightSelect.options].some((option) => option.value === value) ? value : '';
+  }
+
+  const rect = element.getBoundingClientRect();
+  toolbar.style.display = 'block';
+  const toolbarWidth = toolbar.offsetWidth || 220;
+  const toolbarHeight = toolbar.offsetHeight || 140;
+  let left = rect.left;
+  let top = rect.bottom + 8;
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  if (left + toolbarWidth > vw) left = vw - toolbarWidth - 8;
+  if (left < 8) left = 8;
+  if (top + toolbarHeight > vh) top = rect.top - toolbarHeight - 8;
+  if (top < 8) top = 8;
+  toolbar.style.left = `${left}px`;
+  toolbar.style.top = `${top}px`;
+}
+
+function hideTimerFontToolbar() {
+  if (dom.timerFontToolbar) dom.timerFontToolbar.style.display = 'none';
+}
+
+function updateTimerFontToolbar() {
+  if (!currentConfig) return;
+  currentConfig.theme = currentConfig.theme || {};
+  currentConfig.theme.tokens = currentConfig.theme.tokens || {};
+  const tokens = currentConfig.theme.tokens;
+
+  if (dom.timerFontFamilySelect) {
+    const family = dom.timerFontFamilySelect.value;
+    if (family) tokens.timerFontFamily = family;
+    else delete tokens.timerFontFamily;
+  }
+  if (dom.timerFontWeightSelect) {
+    const weight = dom.timerFontWeightSelect.value;
+    if (weight) tokens.timerFontWeight = Number(weight);
+    else delete tokens.timerFontWeight;
+  }
+  applyTimerFontToPreview(tokens);
+}
+
 // ==================== 文本编辑工具栏 ====================
 function showTextToolbar(element, layoutKey) {
   const toolbar = dom.textEditToolbar;
   if (!toolbar) return;
+  hideTimerFontToolbar();
 
   editingElement = element;
   editingLayoutKey = layoutKey;
@@ -2200,6 +2318,13 @@ function bindTextDragAndEdit() {
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onUp);
   });
+
+  preview.addEventListener('click', (e) => {
+    if (isBackgroundEditMode) return;
+    const timerEl = e.target.closest('.single-timer, .dual-time');
+    if (!timerEl || !preview.contains(timerEl)) return;
+    showTimerFontToolbar(timerEl);
+  });
 }
 
 // ==================== 状态栏高度拖拽 ====================
@@ -2336,10 +2461,12 @@ bindBackgroundEditMode();
 document.getElementById('resetPreviewLayoutBtn')?.addEventListener('click', restoreDefaultPreviewLayout);
 
 bindToolbarDrag('textEditToolbar', '.toolbar-header');
+bindToolbarDrag('timerFontToolbar', '.toolbar-header');
 bindToolbarDrag('statusBarToolbar', '.toolbar-header');
 bindToolbarDrag('backgroundToolbar', '.toolbar-header');
 
 dom.textToolbarClose?.addEventListener('click', hideTextToolbar);
+dom.timerFontToolbarClose?.addEventListener('click', hideTimerFontToolbar);
 dom.statusBarToolbarClose?.addEventListener('click', hideStatusBarToolbar);
 dom.bgToolbarClose?.addEventListener('click', hideBackgroundToolbar);
 dom.migrationCloseBtn?.addEventListener('click', hideMigrationNotification);
@@ -2349,6 +2476,8 @@ dom.toolbarFontFamily?.addEventListener('change', updateTextToolbar);
 dom.toolbarFontWeight?.addEventListener('change', updateTextToolbar);
 dom.toolbarFontSize?.addEventListener('input', updateTextToolbar);
 dom.toolbarTextColor?.addEventListener('input', updateTextToolbar);
+dom.timerFontFamilySelect?.addEventListener('change', updateTimerFontToolbar);
+dom.timerFontWeightSelect?.addEventListener('change', updateTimerFontToolbar);
 
 dom.toolbarStatusBarColor?.addEventListener('input', updateStatusBarToolbar);
 dom.toolbarStatusBarOpacity?.addEventListener('input', updateStatusBarToolbar);
@@ -2448,6 +2577,13 @@ dom.embeddedFontFiles?.addEventListener('change', async (event) => {
 document.addEventListener('click', (e) => {
   if (!e.target.closest('#textEditToolbar') && !e.target.closest('[data-editable="text"]')) {
     hideTextToolbar();
+  }
+  if (
+    !e.target.closest('#timerFontToolbar') &&
+    !e.target.closest('#timerPreview .single-timer') &&
+    !e.target.closest('#timerPreview .dual-time')
+  ) {
+    hideTimerFontToolbar();
   }
   if (!e.target.closest('#statusBarToolbar') && !e.target.closest('#previewTopBand')) {
     hideStatusBarToolbar();
@@ -2597,9 +2733,14 @@ dom.exportTimerBtn.addEventListener('click', async () => {
     }
     const embeddedFamilies = new Set(embeddedFonts.map((font) => font.family));
     if (config.theme.customFont) embeddedFamilies.add(config.theme.customFontName || 'CustomFont');
+    const timerFontFamily = String(config.theme.tokens?.timerFontFamily || '').trim();
+    // 含逗号的是预设字体栈（如 Bahnschrift 回退链），只有单个自定义字体需要提醒
+    const customTimerFonts =
+      timerFontFamily && !timerFontFamily.includes(',') ? [timerFontFamily.replace(/^['"]+|['"]+$/g, '')] : [];
     const usedFonts = new Set([
       config.theme.fontFamily,
       ...(config.theme.customFont ? [config.theme.customFontName || 'CustomFont'] : []),
+      ...customTimerFonts,
       ...Object.values(config.layout || {})
         .map((item) => item?.fontFamily)
         .filter(Boolean)
@@ -2610,7 +2751,7 @@ dom.exportTimerBtn.addEventListener('click', async () => {
     if (
       nonEmbeddedFonts.length &&
       !window.confirm(
-        `这些字体不会自动从本机复制到独立包：${nonEmbeddedFonts.join('、')}\n目标设备需安装同名字体才能保持相同外观。是否继续导出？`
+        `以下字体尚未嵌入配置，导出时会尝试从本机字体目录自动打包：${nonEmbeddedFonts.join('、')}\n若本机找不到对应字体文件，目标设备将回退为默认字体而无法保持相同外观。是否继续导出？`
       )
     ) {
       return;

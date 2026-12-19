@@ -213,7 +213,7 @@ body.display-canvas-mode {
 
 .single-timer {
   font-size: clamp(80px, 15vw, 180px);
-  font-weight: 700;
+  font-weight: var(--font-timer-weight, 700);
   letter-spacing: 4px;
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -262,7 +262,7 @@ body.display-canvas-mode {
 
 .dual-time {
   font-size: clamp(60px, 12vw, 140px);
-  font-weight: 700;
+  font-weight: var(--font-timer-weight, 700);
   letter-spacing: 3px;
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -1032,7 +1032,7 @@ body.display-canvas-mode {
 }
 [data-preset-active="broadcast"] .single-timer,
 [data-preset-active="broadcast"] .dual-time {
-  font-weight: 900;
+  font-weight: var(--font-timer-weight, 900);
 }
 [data-preset-active="broadcast"] .event-name {
   font-weight: 700;
@@ -1103,7 +1103,7 @@ body.display-canvas-mode {
 }
 [data-preset-active="restrained"] .single-timer,
 [data-preset-active="restrained"] .dual-time {
-  font-weight: 500;
+  font-weight: var(--font-timer-weight, 500);
 }
 [data-preset-active="restrained"] .event-name {
   font-weight: 600;
@@ -1266,7 +1266,7 @@ body.display-canvas-mode {
 }
 [data-preset-active="vibrant"] .single-timer,
 [data-preset-active="vibrant"] .dual-time {
-  font-weight: 900;
+  font-weight: var(--font-timer-weight, 900);
 }
 [data-preset-active="vibrant"] .event-name {
   font-weight: 700;

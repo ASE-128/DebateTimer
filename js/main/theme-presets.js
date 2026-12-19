@@ -34,7 +34,8 @@ const DEFAULT_TOKENS = {
   capTransform: 'uppercase',
   capSpacing: '2px',
   shadowLevel: 'default',
-  timerFontFamily: TIMER_FONT_STACK
+  timerFontFamily: TIMER_FONT_STACK,
+  timerFontWeight: 0
 };
 
 const THEME_PRESETS = {

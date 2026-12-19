@@ -81,7 +81,8 @@ function defaultConfig() {
         capSpacing: '2px',
         shadowLevel: 'default',
         timerFontFamily:
-          "'Bahnschrift', 'DIN Alternate', 'JetBrains Mono', 'SF Mono', 'Cascadia Code', Consolas, 'Courier New', monospace"
+          "'Bahnschrift', 'DIN Alternate', 'JetBrains Mono', 'SF Mono', 'Cascadia Code', Consolas, 'Courier New', monospace",
+        timerFontWeight: 0
       }
     },
     layout: {

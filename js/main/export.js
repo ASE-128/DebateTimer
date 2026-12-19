@@ -9,6 +9,8 @@ const builtInTemplates = require('./built-in-templates');
 const { THEME_PRESETS } = require('./theme-presets');
 const displaySettings = require('../display-settings');
 const { getFonts2 } = require('font-list');
+const subsetFont = require('subset-font');
+const { trimElectronRuntime } = require('./runtime-trim');
 
 const GENERIC_FONT_FAMILIES = new Set([
   'system-ui',
@@ -52,6 +54,7 @@ function collectUsedFontFamilies(config) {
 function getWindowsFontRegistryEntries() {
   if (process.platform !== 'win32') return [];
   const script = [
+    '[Console]::OutputEncoding=[System.Text.Encoding]::UTF8;',
     "$ErrorActionPreference='SilentlyContinue';",
     '$keys=@(',
     "  'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts',",
@@ -95,6 +98,109 @@ function resolveFontFilePath(fileValue) {
   return systemFonts;
 }
 
+// 字体显示名与 Windows 字体注册表名称不一致时的匹配别名（小写）
+const FONT_FAMILY_ALIASES = {
+  新宋体: ['nsimsun']
+};
+
+const COMMON_CHINESE_CHARS = (() => {
+  const decoder = new TextDecoder('gbk');
+  let chars = '';
+  // GB2312 一级汉字（16-55 区）即常用汉字 3755 字
+  for (let row = 16; row <= 55; row++) {
+    for (let col = 1; col <= 94; col++) {
+      const ch = decoder.decode(Buffer.from([0xa0 + row, 0xa0 + col]));
+      const code = ch.codePointAt(0);
+      if (code >= 0x4e00 && code <= 0x9fff) chars += ch;
+    }
+  }
+  return chars;
+})();
+
+const BASE_SUBSET_CHARS = (() => {
+  let chars = '';
+  for (let code = 0x20; code <= 0x7e; code++) chars += String.fromCharCode(code);
+  return (
+    chars +
+    COMMON_CHINESE_CHARS +
+    '，。！？：；、（）【】《》“”‘’…—·～￥％＋－＝／＼｜＜＞＠＃＆＊０１２３４５６７８９' +
+    '赛前设置选择预设赛程或手动输入下方信息正方队伍辩题反方评委一二三开始计时环节跳转时间分秒确认取消返回队伍设置启动停止重置设结束全屏当前发言中辩论器赛事名称开场中立'
+  );
+})();
+
+function collectUsedText(config) {
+  const texts = [];
+  const add = (value) => {
+    if (typeof value === 'string' && !value.startsWith('data:')) texts.push(value);
+  };
+  add(config.eventName);
+  Object.values(config.teams || {}).forEach(add);
+  Object.values(config.topics || {}).forEach(add);
+  Object.values(config.layout || {}).forEach((item) => add(item?.text));
+  (config.segments || []).forEach((segment) => add(segment?.name));
+  (config.judges || []).forEach(add);
+  (config.schedule || []).forEach((item) => {
+    add(item?.name);
+    add(item?.affirmativeTeam);
+    add(item?.negativeTeam);
+    add(item?.affirmativeTopic);
+    add(item?.negativeTopic);
+    (item?.judges || []).forEach(add);
+  });
+  return texts.join('');
+}
+
+function getFontSubsetText(config) {
+  return BASE_SUBSET_CHARS + collectUsedText(config);
+}
+
+function extractTtcFace(buffer) {
+  if (buffer.length < 12 || buffer.toString('latin1', 0, 4) !== 'ttcf') return buffer;
+  const numFonts = buffer.readUInt32BE(8);
+  if (numFonts < 1) throw new Error('TTC 字体不包含任何字形');
+  const faceOffset = buffer.readUInt32BE(12);
+  const numTables = buffer.readUInt16BE(faceOffset + 4);
+  const tables = [];
+  let total = 12 + numTables * 16;
+  for (let i = 0; i < numTables; i++) {
+    const record = faceOffset + 12 + i * 16;
+    const table = {
+      tag: buffer.readUInt32BE(record),
+      checksum: buffer.readUInt32BE(record + 4),
+      offset: buffer.readUInt32BE(record + 8),
+      length: buffer.readUInt32BE(record + 12)
+    };
+    table.newOffset = total;
+    total += (table.length + 3) & ~3;
+    tables.push(table);
+  }
+  const out = Buffer.alloc(total);
+  out.writeUInt32BE(buffer.readUInt32BE(faceOffset), 0);
+  out.writeUInt16BE(numTables, 4);
+  buffer.copy(out, 6, faceOffset + 6, faceOffset + 12);
+  tables.forEach((table, index) => {
+    const record = 12 + index * 16;
+    out.writeUInt32BE(table.tag, record);
+    out.writeUInt32BE(table.checksum, record + 4);
+    out.writeUInt32BE(table.newOffset, record + 8);
+    out.writeUInt32BE(table.length, record + 12);
+    buffer.copy(out, table.newOffset, table.offset, table.offset + table.length);
+  });
+  return out;
+}
+
+function parseFontDataUri(dataUri) {
+  const match = /^data:font\/(ttf|otf|woff2);base64,([\s\S]+)$/i.exec(String(dataUri || ''));
+  if (!match) return null;
+  return { mime: match[1].toLowerCase(), buffer: Buffer.from(match[2], 'base64') };
+}
+
+async function subsetFontBuffer(buffer, text) {
+  const faceBuffer = extractTtcFace(buffer);
+  const subset = await subsetFont(faceBuffer, text, { targetFormat: 'woff2' });
+  return { buffer: subset, data: `data:font/woff2;base64,${subset.toString('base64')}` };
+}
+
 function fontMimeType(filePath) {
   const ext = path.extname(filePath).toLowerCase();
   return (
@@ -126,7 +232,8 @@ function collectSystemFontFilesForFamilies(families) {
     const name = String(entry?.name || '');
     const nameLower = name.toLowerCase();
     for (const [key, family] of wanted.entries()) {
-      if (!nameLower.includes(key)) continue;
+      const aliases = FONT_FAMILY_ALIASES[key] || [];
+      if (![key, ...aliases].some((term) => nameLower.includes(term))) continue;
       const filePath = resolveFontFilePath(entry?.file);
       const mime = fontMimeType(filePath);
       if (!filePath || !mime || !fs.existsSync(filePath)) continue;
@@ -137,7 +244,7 @@ function collectSystemFontFilesForFamilies(families) {
   return matches;
 }
 
-function embedUsedSystemFonts(config) {
+async function embedUsedSystemFonts(config) {
   const normalized = validateConfig(config);
   const usedFamilies = collectUsedFontFamilies(normalized);
   if (usedFamilies.length === 0) return { config: normalized, embeddedFamilies: [], missingFamilies: [] };
@@ -153,6 +260,24 @@ function embedUsedSystemFonts(config) {
   const missingFamilies = [];
   const embeddedFamilies = [];
   const matchesByFamily = collectSystemFontFilesForFamilies(usedFamilies);
+  const subsetText = getFontSubsetText(normalized);
+
+  for (const [key, font] of existing) {
+    const parsed = parseFontDataUri(font.data);
+    if (!parsed || parsed.buffer.length === 0) continue;
+    try {
+      const subset = await subsetFontBuffer(parsed.buffer, subsetText);
+      if (subset.buffer.length < parsed.buffer.length) {
+        existing.set(key, { family: font.family, data: subset.data });
+        log(
+          'info',
+          `已裁剪导入字体 ${font.family}: ${Math.round(parsed.buffer.length / 1024)}KB -> ${Math.round(subset.buffer.length / 1024)}KB`
+        );
+      }
+    } catch (error) {
+      log('warn', `裁剪导入字体失败 ${font.family}: ${error.message}`);
+    }
+  }
 
   for (const family of usedFamilies) {
     const key = family.toLowerCase();
@@ -193,12 +318,24 @@ function embedUsedSystemFonts(config) {
         missingFamilies.push(family);
         continue;
       }
-      existing.set(key, {
-        family,
-        data: `data:${chosen.mime};base64,${data.toString('base64')}`
-      });
+      let dataUri = `data:${chosen.mime};base64,${data.toString('base64')}`;
+      try {
+        const subset = await subsetFontBuffer(data, subsetText);
+        if (subset.buffer.length < data.length) {
+          dataUri = subset.data;
+          log(
+            'info',
+            `已打包系统字体: ${family} <- ${chosen.filePath} (${Math.round(data.length / 1024)}KB -> ${Math.round(subset.buffer.length / 1024)}KB)`
+          );
+        } else {
+          log('info', `已打包系统字体: ${family} <- ${chosen.filePath}`);
+        }
+      } catch (error) {
+        log('warn', `裁剪字体失败 ${family}，回退完整字体: ${error.message}`);
+        log('info', `已打包系统字体: ${family} <- ${chosen.filePath}`);
+      }
+      existing.set(key, { family, data: dataUri });
       embeddedFamilies.push(family);
-      log('info', `已打包系统字体: ${family} <- ${chosen.filePath}`);
     } catch (error) {
       log('warn', `打包系统字体失败 ${family}: ${error.message}`);
       missingFamilies.push(family);
@@ -337,7 +474,8 @@ function defaultConfig() {
         capSpacing: '2px',
         shadowLevel: 'default',
         timerFontFamily:
-          "'Bahnschrift', 'DIN Alternate', 'JetBrains Mono', 'SF Mono', 'Cascadia Code', Consolas, 'Courier New', monospace"
+          "'Bahnschrift', 'DIN Alternate', 'JetBrains Mono', 'SF Mono', 'Cascadia Code', Consolas, 'Courier New', monospace",
+        timerFontWeight: 0
       }
     },
     layout: {
@@ -544,7 +682,12 @@ function validateConfig(input) {
               shadowLevel: ['none', 'light', 'layered', 'default'].includes(theme.tokens.shadowLevel)
                 ? theme.tokens.shadowLevel
                 : defTheme.tokens.shadowLevel,
-              timerFontFamily: String(theme.tokens.timerFontFamily || defTheme.tokens.timerFontFamily)
+              timerFontFamily: String(theme.tokens.timerFontFamily || defTheme.tokens.timerFontFamily),
+              timerFontWeight: [100, 200, 300, 400, 500, 600, 700, 800, 900].includes(
+                Number(theme.tokens.timerFontWeight)
+              )
+                ? Number(theme.tokens.timerFontWeight)
+                : 0
             }
           : defTheme.tokens
     },
@@ -1195,7 +1338,7 @@ function generateInnoScript(issPath, packageDir, displayName, outputBaseName, ap
     'PrivilegesRequired=lowest',
     `OutputDir=${workDir}`,
     `OutputBaseFilename=${outputBaseName}-Setup`,
-    'Compression=lzma2',
+    'Compression=lzma2/ultra64',
     'SolidCompression=yes',
     `SetupIconFile=${path.join(workDir, iconName)}`,
     `UninstallDisplayIcon={app}\\${iconName}`,
@@ -1281,42 +1424,6 @@ function generateInnoScript(issPath, packageDir, displayName, outputBaseName, ap
   fs.writeFileSync(issPath, '\ufeff' + script, 'utf8');
 }
 
-function trimElectronRuntime(packageDir) {
-  const localesDir = path.join(packageDir, 'locales');
-  if (fs.existsSync(localesDir)) {
-    try {
-      const entries = fs.readdirSync(localesDir);
-      for (const entry of entries) {
-        if (entry.toLowerCase() !== 'zh-cn.pak') {
-          fs.rmSync(path.join(localesDir, entry), { recursive: true, force: true });
-        }
-      }
-      log('info', '已清理 Electron 运行时多语言文件');
-    } catch (e) {
-      log('warn', `清理多语言文件失败: ${e.message}`);
-    }
-  }
-
-  const itemsToRemove = [
-    'swiftshader',
-    'vk_swiftshader.dll',
-    'vk_swiftshader_icd.json',
-    'dxcompiler.dll',
-    'dxil.dll',
-    'vulkan-1.dll'
-  ];
-  for (const item of itemsToRemove) {
-    const itemPath = path.join(packageDir, item);
-    if (fs.existsSync(itemPath)) {
-      try {
-        fs.rmSync(itemPath, { recursive: true, force: true });
-      } catch (e) {
-        log('warn', `清理 ${item} 失败: ${e.message}`);
-      }
-    }
-  }
-}
-
 function getElectronDist() {
   const devPath = path.join(projectRoot, 'node_modules', 'electron', 'dist');
   if (fs.existsSync(devPath)) {
@@ -1371,130 +1478,139 @@ function writeIconToTemp(tempBase) {
 function generateStandaloneExe(config, savePath, onProgress = () => {}) {
   return new Promise((resolve, reject) => {
     let tempBase = null;
-    try {
-      onProgress(2, '准备临时目录...');
-      const appVersion = pkg.version || '1.0.0';
-      tempBase = path.join(
-        app.getPath('temp'),
-        `DebateTimer-standalone-${appVersion}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-      );
-      fs.mkdirSync(tempBase, { recursive: true });
-      log('info', `创建临时目录: ${tempBase}`);
-
-      onProgress(5, '复制 Electron 运行时...');
-      const packageDir = path.join(tempBase, 'package');
-      const electronDist = getElectronDist();
-      copyDir(electronDist, packageDir, ['app.asar', 'app.asar.unpacked']);
-      log('info', 'Electron 运行时复制完成');
-
-      onProgress(25, '清理运行时冗余文件...');
-      trimElectronRuntime(packageDir);
-
-      if (!fs.existsSync(path.join(packageDir, 'electron.exe'))) {
-        const appExeName = path.basename(process.execPath);
-        const appExePath = path.join(packageDir, appExeName);
-        if (fs.existsSync(appExePath)) {
-          fs.copyFileSync(appExePath, path.join(packageDir, 'electron.exe'));
-          log('info', `从 ${appExeName} 复制一份 electron.exe`);
-        }
-      }
-
-      onProgress(35, '收集本机字体...');
-      const fontResult = embedUsedSystemFonts(config);
-      const exportConfig = fontResult.config;
-      if (fontResult.embeddedFamilies.length > 0) {
-        log(
-          'info',
-          `已打包本机字体 ${fontResult.embeddedFamilies.length} 个: ${fontResult.embeddedFamilies.join(', ')}`
+    const run = async () => {
+      try {
+        onProgress(2, '准备临时目录...');
+        const appVersion = pkg.version || '1.0.0';
+        tempBase = path.join(
+          app.getPath('temp'),
+          `DebateTimer-standalone-${appVersion}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
         );
-      }
-      if (fontResult.missingFamilies.length > 0) {
-        log('warn', `未找到可打包的本机字体: ${fontResult.missingFamilies.join(', ')}`);
-      }
+        fs.mkdirSync(tempBase, { recursive: true });
+        log('info', `创建临时目录: ${tempBase}`);
 
-      onProgress(40, '生成应用文件...');
-      const appDir = path.join(packageDir, 'resources', 'app');
-      generateStandaloneAppFiles(exportConfig, appDir);
-      log('info', '应用文件生成完成');
+        onProgress(5, '复制 Electron 运行时...');
+        const packageDir = path.join(tempBase, 'package');
+        const electronDist = getElectronDist();
+        copyDir(electronDist, packageDir, ['app.asar', 'app.asar.unpacked']);
+        log('info', 'Electron 运行时复制完成');
 
-      onProgress(45, '准备可执行文件...');
-      const appExeName = 'DebateTimer.exe';
-      const srcExe = path.join(packageDir, 'electron.exe');
-      const destExe = path.join(packageDir, appExeName);
-      if (fs.existsSync(srcExe)) {
-        if (fs.existsSync(destExe) && srcExe !== destExe) {
-          fs.rmSync(destExe, { force: true });
+        onProgress(25, '清理运行时冗余文件...');
+        trimElectronRuntime(packageDir, log);
+
+        if (!fs.existsSync(path.join(packageDir, 'electron.exe'))) {
+          const appExeName = path.basename(process.execPath);
+          const appExePath = path.join(packageDir, appExeName);
+          if (fs.existsSync(appExePath)) {
+            fs.copyFileSync(appExePath, path.join(packageDir, 'electron.exe'));
+            log('info', `从 ${appExeName} 复制一份 electron.exe`);
+          }
         }
-        fs.renameSync(srcExe, destExe);
-        log('info', `已将 electron.exe 重命名为 ${appExeName}`);
-      }
 
-      onProgress(50, '准备图标...');
-      const iconName = 'electron-icon.ico';
-      const iconPath = writeIconToTemp(tempBase);
-      fs.copyFileSync(iconPath, path.join(packageDir, iconName));
-      log('info', '图标准备完成');
+        onProgress(35, '收集并裁剪字体...');
+        const fontResult = await embedUsedSystemFonts(config);
+        const exportConfig = fontResult.config;
+        if (fontResult.embeddedFamilies.length > 0) {
+          log(
+            'info',
+            `已打包本机字体 ${fontResult.embeddedFamilies.length} 个: ${fontResult.embeddedFamilies.join(', ')}`
+          );
+        }
+        if (fontResult.missingFamilies.length > 0) {
+          log('warn', `未找到可打包的本机字体: ${fontResult.missingFamilies.join(', ')}`);
+        }
 
-      onProgress(55, '准备安装程序编译器...');
-      const isccExe = findISCC(tempBase);
+        onProgress(40, '生成应用文件...');
+        const appDir = path.join(packageDir, 'resources', 'app');
+        generateStandaloneAppFiles(exportConfig, appDir);
+        log('info', '应用文件生成完成');
 
-      onProgress(60, '生成安装脚本...');
-      const standaloneName = getStandaloneDisplayName(config);
-      const outputBaseName = sanitizeFileName(standaloneName);
-      const issPath = path.join(tempBase, 'installer.iss');
-      generateInnoScript(issPath, packageDir, standaloneName, outputBaseName, appExeName, iconName);
-      log('info', `Inno Setup 脚本生成完成: ${issPath}`);
+        onProgress(45, '准备可执行文件...');
+        const appExeName = 'DebateTimer.exe';
+        const srcExe = path.join(packageDir, 'electron.exe');
+        const destExe = path.join(packageDir, appExeName);
+        if (fs.existsSync(srcExe)) {
+          if (fs.existsSync(destExe) && srcExe !== destExe) {
+            fs.rmSync(destExe, { force: true });
+          }
+          fs.renameSync(srcExe, destExe);
+          log('info', `已将 electron.exe 重命名为 ${appExeName}`);
+        }
 
-      onProgress(65, '编译安装程序（耗时较长）...');
-      const tmpExe = path.join(tempBase, `${outputBaseName}-Setup.exe`);
-      const child = childProcess.spawn(isccExe, [issPath], {
-        cwd: tempBase,
-        windowsHide: true
-      });
+        onProgress(50, '准备图标...');
+        const iconName = 'electron-icon.ico';
+        const iconPath = writeIconToTemp(tempBase);
+        fs.copyFileSync(iconPath, path.join(packageDir, iconName));
+        log('info', '图标准备完成');
 
-      let stderr = '';
-      child.stderr.setEncoding('utf8');
-      child.stderr.on('data', (data) => {
-        stderr += data;
-      });
+        onProgress(55, '准备安装程序编译器...');
+        const isccExe = findISCC(tempBase);
 
-      child.on('error', (err) => {
+        onProgress(60, '生成安装脚本...');
+        const standaloneName = getStandaloneDisplayName(config);
+        const outputBaseName = sanitizeFileName(standaloneName);
+        const issPath = path.join(tempBase, 'installer.iss');
+        generateInnoScript(issPath, packageDir, standaloneName, outputBaseName, appExeName, iconName);
+        log('info', `Inno Setup 脚本生成完成: ${issPath}`);
+
+        onProgress(65, '编译安装程序（耗时较长）...');
+        const tmpExe = path.join(tempBase, `${outputBaseName}-Setup.exe`);
+        const child = childProcess.spawn(isccExe, [issPath], {
+          cwd: tempBase,
+          windowsHide: true
+        });
+
+        let stderr = '';
+        child.stderr.setEncoding('utf8');
+        child.stderr.on('data', (data) => {
+          stderr += data;
+        });
+
+        child.on('error', (err) => {
+          cleanupTemp(tempBase);
+          log('error', `ISCC.exe 启动失败: ${err.message}`);
+          reject(new Error(`ISCC.exe 启动失败: ${err.message}`));
+        });
+
+        child.on('close', (code) => {
+          if (code !== 0) {
+            cleanupTemp(tempBase);
+            log('error', `ISCC.exe 执行失败（退出码 ${code}）${stderr ? ': ' + stderr : ''}`);
+            reject(new Error(`ISCC.exe 执行失败（退出码 ${code}）${stderr ? ': ' + stderr : ''}`));
+            return;
+          }
+          if (!fs.existsSync(tmpExe)) {
+            cleanupTemp(tempBase);
+            log('error', 'Inno Setup 安装程序生成失败，输出文件不存在');
+            reject(new Error('Inno Setup 安装程序生成失败，输出文件不存在'));
+            return;
+          }
+          try {
+            onProgress(95, '复制安装程序到目标位置...');
+            fs.copyFileSync(tmpExe, savePath);
+            onProgress(100, '完成');
+            cleanupTemp(tempBase);
+            log('info', `安装程序复制到目标路径: ${savePath}`);
+            const result = { ok: true, path: savePath };
+            if (fontResult.missingFamilies.length > 0) {
+              result.message =
+                `独立计时器已导出，但以下字体未能从本机打包：${fontResult.missingFamilies.join('、')}\n` +
+                '目标设备若未安装同名字体，将回退为默认字体。';
+            }
+            resolve(result);
+          } catch (err) {
+            cleanupTemp(tempBase);
+            log('error', `复制安装程序到目标路径失败: ${err.message}`);
+            reject(new Error(`复制安装程序到目标路径失败: ${err.message}`));
+          }
+        });
+      } catch (err) {
         cleanupTemp(tempBase);
-        log('error', `ISCC.exe 启动失败: ${err.message}`);
-        reject(new Error(`ISCC.exe 启动失败: ${err.message}`));
-      });
-
-      child.on('close', (code) => {
-        if (code !== 0) {
-          cleanupTemp(tempBase);
-          log('error', `ISCC.exe 执行失败（退出码 ${code}）${stderr ? ': ' + stderr : ''}`);
-          reject(new Error(`ISCC.exe 执行失败（退出码 ${code}）${stderr ? ': ' + stderr : ''}`));
-          return;
-        }
-        if (!fs.existsSync(tmpExe)) {
-          cleanupTemp(tempBase);
-          log('error', 'Inno Setup 安装程序生成失败，输出文件不存在');
-          reject(new Error('Inno Setup 安装程序生成失败，输出文件不存在'));
-          return;
-        }
-        try {
-          onProgress(95, '复制安装程序到目标位置...');
-          fs.copyFileSync(tmpExe, savePath);
-          onProgress(100, '完成');
-          cleanupTemp(tempBase);
-          log('info', `安装程序复制到目标路径: ${savePath}`);
-          resolve({ ok: true, path: savePath });
-        } catch (err) {
-          cleanupTemp(tempBase);
-          log('error', `复制安装程序到目标路径失败: ${err.message}`);
-          reject(new Error(`复制安装程序到目标路径失败: ${err.message}`));
-        }
-      });
-    } catch (err) {
-      cleanupTemp(tempBase);
-      log('error', `生成独立 EXE 失败: ${err.message}`);
-      reject(err);
-    }
+        log('error', `生成独立 EXE 失败: ${err.message}`);
+        reject(err);
+      }
+    };
+    run();
   });
 }
 
@@ -1533,5 +1649,8 @@ module.exports = {
   generateInnoScript,
   getStandaloneDisplayName,
   sanitizeFileName,
-  generateStandaloneExe
+  generateStandaloneExe,
+  getFontSubsetText,
+  subsetFontBuffer,
+  embedUsedSystemFonts
 };

@@ -339,6 +339,27 @@
         </div>
       </div>
 
+      <!-- 计时数字字体浮动工具栏（仅字体与字重，不含颜色） -->
+      <div id="timerFontToolbar" class="floating-toolbar" style="display:none;">
+        <div class="toolbar-header">
+          <span>计时数字字体</span>
+          <button class="toolbar-close" id="timerFontToolbarClose">×</button>
+        </div>
+        <div class="toolbar-body">
+          <label>字体<select id="timerFontFamilySelect"></select></label>
+          <label>字重<select id="timerFontWeightSelect">
+            <option value="">默认（随预设）</option>
+            <option value="300">细 300</option>
+            <option value="400">常规 400</option>
+            <option value="500">中等 500</option>
+            <option value="600">半粗 600</option>
+            <option value="700">粗体 700</option>
+            <option value="800">特粗 800</option>
+            <option value="900">黑体 900</option>
+          </select></label>
+        </div>
+      </div>
+
       <!-- 状态栏编辑浮动工具栏 -->
       <div id="statusBarToolbar" class="floating-toolbar" style="display:none;">
         <div class="toolbar-header">

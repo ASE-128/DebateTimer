@@ -259,9 +259,16 @@ function applyTheme(theme = config.theme || {}) {
   document.documentElement.style.setProperty('--font-family', baseFont);
   document.documentElement.style.setProperty('--font-scale', theme.fontSizeScale || 1);
 
-  // 记分牌数字字体由主题 token 控制（修复历史上 token 存在但 CSS 不消费的问题）
+  // 记分牌数字字体与字重由主题 token 单独控制（不含颜色）
   if (theme.tokens?.timerFontFamily) {
     document.documentElement.style.setProperty('--font-timer', theme.tokens.timerFontFamily);
+  } else {
+    document.documentElement.style.removeProperty('--font-timer');
+  }
+  if (theme.tokens?.timerFontWeight && Number(theme.tokens.timerFontWeight) > 0) {
+    document.documentElement.style.setProperty('--font-timer-weight', String(theme.tokens.timerFontWeight));
+  } else {
+    document.documentElement.style.removeProperty('--font-timer-weight');
   }
 
   // 应用状态栏设置（矮窗口下按比例压缩）
